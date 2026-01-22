@@ -1,0 +1,75 @@
+[
+  {
+    "id": "1c0b6813-ac11-463f-be3f-c37e258b9fa9",
+    "fecha": "2026-01-22T17:15:50.770241",
+    "detalles": [
+      {
+        "producto_id": "e243ff22-3dfa-407c-b294-0d63837cb472",
+        "producto_nombre": "Laptop HP",
+        "cantidad": 1,
+        "precio_unitario": 15000.0,
+        "descuento": 0.0,
+        "subtotal": 15000.0
+      },
+      {
+        "producto_id": "a7100154-d582-48bc-9cb9-fa812610734e",
+        "producto_nombre": "Mouse USB",
+        "cantidad": 1,
+        "precio_unitario": 150.0,
+        "descuento": 0.0,
+        "subtotal": 150.0
+      },
+      {
+        "producto_id": "a8c771ea-234e-4ce4-b52d-22bdb0163eeb",
+        "producto_nombre": "Teclado Mecánico",
+        "cantidad": 1,
+        "precio_unitario": 800.0,
+        "descuento": 0.0,
+        "subtotal": 800.0
+      },
+      {
+        "producto_id": "9514c6c3-63d7-4b73-a12a-05bfe6d7553b",
+        "producto_nombre": "Monitor 24\"",
+        "cantidad": 1,
+        "precio_unitario": 3500.0,
+        "descuento": 0.0,
+        "subtotal": 3500.0
+      },
+      {
+        "producto_id": "1b697641-9b60-489f-9766-da080afdcecb",
+        "producto_nombre": "Impresora Laser",
+        "cantidad": 1,
+        "precio_unitario": 4500.0,
+        "descuento": 0.0,
+        "subtotal": 4500.0
+      },
+      {
+        "producto_id": "5b5ee7f0-6c89-4640-9c6f-bf9f31c3f38c",
+        "producto_nombre": "USB 32GB",
+        "cantidad": 1,
+        "precio_unitario": 120.0,
+        "descuento": 0.0,
+        "subtotal": 120.0
+      },
+      {
+        "producto_id": "12783b59-8882-4de1-8c9b-967e067e0be5",
+        "producto_nombre": "Webcam HD",
+        "cantidad": 1,
+        "precio_unitario": 450.0,
+        "descuento": 0.0,
+        "subtotal": 450.0
+      },
+      {
+        "producto_id": "1f0d6808-0572-4a4a-aa4a-ff9286fdd602",
+        "producto_nombre": "Audífonos Bluetooth",
+        "cantidad": 1,
+        "precio_unitario": 650.0,
+        "descuento": 0.0,
+        "subtotal": 650.0
+      }
+    ],
+    "subtotal": 25170.0,
+    "iva": 4027.2000000000003,
+    "total": 29197.2
+  }
+]
