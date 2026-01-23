@@ -6,20 +6,17 @@ from datetime import date, datetime
 import threading
 import os
 
-from ..services.inventario import InventarioManager
-from ..services.inventario_sql import InventarioManager as InventarioSQLManager
-from ..services.ventas import VentasManager
-from ..services.ventas_sql import VentasManager as VentasSQLManager
+from ..services.inventario_sql import InventarioManager
+from ..services.ventas_sql import VentasManager
 from ..services.reportes import ReportesManager
 from ..services.auth import auth_manager
-from ..services.excel_reports import excel_generator
 from ..services.invoice_generator import invoice_generator
 from ..services.inventario_barcode import inventory_barcode_service
 from ..ui.login_window import LoginWindow
 from ..ui.invoice_dialog import InvoiceDialog
 from ..ui.barcode_scanner import BarcodeScanDialog
-from .inventario_barcode_frame import InventarioBarcodeFrame
-from config.settings import IVA_PORCENTAJE
+from ..ui.inventario_barcode_frame import InventarioBarcodeFrame
+from ...config.settings import IVA_PORCENTAJE
 
 
 class MainWindow(ctk.CTk):
@@ -47,11 +44,9 @@ class MainWindow(ctk.CTk):
             self.quit()
             return
         
-        # Inicializar managers (actualizados para PostgreSQL y con barcode)
+        # Inicializar managers (versión SQL)
         self.inventario_manager = InventarioManager()
         self.ventas_manager = VentasManager()
-        self.inventario_sql_manager = InventarioSQLManager()
-        self.ventas_sql_manager = VentasSQLManager()
         self.reportes_manager = ReportesManager(self.inventario_manager, self.ventas_manager)
         
         # Inicializar servicios de códigos de barras
@@ -228,7 +223,7 @@ class MainWindow(ctk.CTk):
             # Intentar usar el inventario con soporte de códigos de barras
             self.current_frame = InventarioBarcodeFrame(
                 self.main_area, 
-                self.inventario_sql_manager,
+                self.inventario_manager,
                 self.barcode_service
             )
         except Exception as e:
