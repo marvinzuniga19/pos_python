@@ -14,14 +14,14 @@ class Usuario(Base):
     __tablename__ = 'usuarios'
     
     id = Column(Integer, primary_key=True)
-    username = Column(String(50), unique=True, nullable=False)
+    username = Column(String(50), unique=True, nullable=False, index=True)  # 🆕 Índice para búsquedas de username
     password_hash = Column(String(255), nullable=False)
-    email = Column(String(100), unique=True, nullable=False)
-    rol = Column(String(20), nullable=False)  # 'admin', 'cajero'
+    email = Column(String(100), unique=True, nullable=False, index=True)  # 🆕 Índice para búsquedas de email
+    rol = Column(String(20), nullable=False, index=True)  # 🆕 Índice para filtrar por rol
     nombre_completo = Column(String(100), nullable=False)
-    activo = Column(Boolean, default=True)
+    activo = Column(Boolean, default=True, index=True)  # 🆕 Índice para usuarios activos
     fecha_creacion = Column(DateTime, default=datetime.utcnow)
-    ultimo_acceso = Column(DateTime)
+    ultimo_acceso = Column(DateTime, index=True)  # 🆕 Índice para último acceso
     
     # Relaciones
     ventas_realizadas = relationship("Venta", back_populates="cajero")
@@ -33,15 +33,15 @@ class Producto(Base):
     __tablename__ = 'productos'
     
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    nombre = Column(String(200), nullable=False)
+    nombre = Column(String(200), nullable=False, index=True)  # 🆕 Índice para búsquedas
     precio = Column(DECIMAL(10, 2), nullable=False)
-    stock = Column(Integer, nullable=False, default=0)
-    codigo_barras = Column(String(50), unique=True)
+    stock = Column(Integer, nullable=False, default=0, index=True)  # 🆕 Índice para stock bajo
+    codigo_barras = Column(String(50), unique=True, index=True)  # 🆕 Índice único y buscable
     descripcion = Column(Text)
-    categoria = Column(String(100))
+    categoria = Column(String(100), index=True)  # 🆕 Índice para categorías
     costo = Column(DECIMAL(10, 2))
     precio_con_iva = Column(Boolean, default=True)
-    activo = Column(Boolean, default=True)
+    activo = Column(Boolean, default=True, index=True)  # 🆕 Índice para productos activos
     creado_por = Column(Integer, ForeignKey('usuarios.id'))
     fecha_creacion = Column(DateTime, default=datetime.utcnow)
     fecha_actualizacion = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -56,16 +56,16 @@ class Venta(Base):
     __tablename__ = 'ventas'
     
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    usuario_cajero_id = Column(Integer, ForeignKey('usuarios.id'))
-    cliente = Column(String(100))
+    usuario_cajero_id = Column(Integer, ForeignKey('usuarios.id'), index=True)  # 🆕 Índice para ventas por cajero
+    cliente = Column(String(100), index=True)  # 🆕 Índice para búsquedas por cliente
     subtotal = Column(DECIMAL(10, 2), nullable=False)
     iva_porcentaje = Column(DECIMAL(5, 2), default=15.00)
     iva_monto = Column(DECIMAL(10, 2), nullable=False)
     descuento = Column(DECIMAL(10, 2), default=0)
-    total = Column(DECIMAL(10, 2), nullable=False)
-    forma_pago = Column(String(50), default='efectivo')
-    estado = Column(String(20), default='completada')
-    fecha = Column(DateTime, default=datetime.utcnow)
+    total = Column(DECIMAL(10, 2), nullable=False, index=True)  # 🆕 Índice para reportes por totales
+    forma_pago = Column(String(50), default='efectivo', index=True)  # 🆕 Índice para reportes por forma pago
+    estado = Column(String(20), default='completada', index=True)  # 🆕 Índice para filtrar por estado
+    fecha = Column(DateTime, default=datetime.utcnow, index=True)  # 🆕 Índice para reportes por fecha
     
     # Relaciones
     cajero = relationship("Usuario", back_populates="ventas_realizadas")
@@ -78,8 +78,8 @@ class DetalleVenta(Base):
     __tablename__ = 'detalle_ventas'
     
     id = Column(Integer, primary_key=True)
-    venta_id = Column(String(36), ForeignKey('ventas.id', ondelete='CASCADE'))
-    producto_id = Column(String(36), ForeignKey('productos.id'))
+    venta_id = Column(String(36), ForeignKey('ventas.id', ondelete='CASCADE'), index=True)  # 🆕 Índice para consultas por venta
+    producto_id = Column(String(36), ForeignKey('productos.id'), index=True)  # 🆕 Índice para consultas por producto
     cantidad = Column(Integer, nullable=False)
     precio_unitario = Column(DECIMAL(10, 2), nullable=False)
     descuento_porcentaje = Column(DECIMAL(5, 2), default=0)

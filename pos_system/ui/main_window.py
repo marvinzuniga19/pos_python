@@ -7,13 +7,18 @@ import threading
 import os
 
 from ..services.inventario import InventarioManager
+from ..services.inventario_sql import InventarioManager as InventarioSQLManager
 from ..services.ventas import VentasManager
+from ..services.ventas_sql import VentasManager as VentasSQLManager
 from ..services.reportes import ReportesManager
 from ..services.auth import auth_manager
 from ..services.excel_reports import excel_generator
 from ..services.invoice_generator import invoice_generator
+from ..services.inventario_barcode import inventory_barcode_service
 from ..ui.login_window import LoginWindow
 from ..ui.invoice_dialog import InvoiceDialog
+from ..ui.barcode_scanner import BarcodeScanDialog
+from .inventario_barcode_frame import InventarioBarcodeFrame
 from config.settings import IVA_PORCENTAJE
 
 
@@ -21,9 +26,11 @@ class MainWindow(ctk.CTk):
     def __init__(self):
         super().__init__()
         
-        self.title("Sistema de Punto de Venta v2.0")
+        self.title("Sistema de Punto de Venta v2.1 - 📷 con Códigos de Barras")
         self.geometry("1200x700")
         self.configure_window()
+        
+        # Configurar atajos de teclado (se agregará después del método principal)
         
         self.current_user = None
         
@@ -40,10 +47,16 @@ class MainWindow(ctk.CTk):
             self.quit()
             return
         
-        # Inicializar managers (actualizados para PostgreSQL)
+        # Inicializar managers (actualizados para PostgreSQL y con barcode)
         self.inventario_manager = InventarioManager()
         self.ventas_manager = VentasManager()
+        self.inventario_sql_manager = InventarioSQLManager()
+        self.ventas_sql_manager = VentasSQLManager()
         self.reportes_manager = ReportesManager(self.inventario_manager, self.ventas_manager)
+        
+        # Inicializar servicios de códigos de barras
+        self.barcode_service = inventory_barcode_service
+        self.barcode_sql_service = self.barcode_service  # Alias para consistencia
         
         self.setup_ui()
         self.actualizar_metricas_inicial()
@@ -146,14 +159,38 @@ class MainWindow(ctk.CTk):
         )
         self.sidebar_button_6.grid(row=7, column=0, padx=20, pady=10)
         
-        # Info de usuario
+        # Botón de códigos de barras con atajo
+        self.sidebar_button_barcode = ctk.CTkButton(
+            self.sidebar, 
+            text="📷 Códigos",
+            command=self.open_barcode_scanner,
+            height=40,
+            fg_color="#2196F3",
+            hover_color="#1976D2"
+        )
+        self.sidebar_button_barcode.grid(row=8, column=0, padx=20, pady=10)
+        
+        # Info de usuario y atajos
+        shortcuts_frame = ctk.CTkFrame(self.sidebar)
+        shortcuts_frame.grid(row=9, column=0, padx=20, pady=(10, 5), sticky="ew")
+        
         self.user_label = ctk.CTkLabel(
-            self.sidebar,
+            shortcuts_frame,
             text="👤 Usuario",
             font=ctk.CTkFont(size=12),
             text_color="gray"
         )
-        self.user_label.grid(row=8, column=0, padx=20, pady=(20, 5))
+        self.user_label.pack(pady=5)
+        
+        # Atajos de teclado
+        shortcuts_text = ctk.CTkLabel(
+            shortcuts_frame,
+            text="Atajos:\nF12 - Escanear\nF5 - Dashboard",
+            font=ctk.CTkFont(size=10),
+            text_color="gray",
+            justify="left"
+        )
+        shortcuts_text.pack(pady=5)
         
         # Botón cerrar sesión
         self.logout_button = ctk.CTkButton(
@@ -186,7 +223,18 @@ class MainWindow(ctk.CTk):
 
     def show_inventario(self):
         self.clear_main_area()
-        self.current_frame = InventarioFrame(self.main_area, self.inventario_manager)
+        try:
+            # Intentar usar el inventario con soporte de códigos de barras
+            self.current_frame = InventarioBarcodeFrame(
+                self.main_area, 
+                self.inventario_sql_manager,
+                self.barcode_service
+            )
+        except Exception as e:
+            # Fallback al inventario normal si hay errores
+            print(f"Error cargando inventario con códigos: {e}")
+            self.current_frame = InventarioFrame(self.main_area, self.inventario_manager)
+        
         self.current_frame.grid(row=0, column=0, sticky="nsew")
 
     def show_reportes(self):
@@ -206,6 +254,177 @@ class MainWindow(ctk.CTk):
             self.wait_window(invoice_dialog)
         except Exception as e:
             messagebox.showerror("Error", f"Error abriendo módulo de facturas: {str(e)}")
+    
+    def setup_keyboard_shortcuts(self):
+        """Configurar atajos de teclado"""
+        self.bind('<F12>', lambda e: self.open_barcode_scanner())
+        self.bind('<F5>', lambda e: self.show_dashboard())
+        self.bind('<Control-s>', lambda e: self.show_reportes())
+        self.bind('<Control-i>', lambda e: self.show_inventario())
+        self.bind('<Control-v>', lambda e: self.show_ventas())
+        self.bind('<Escape>', self.close_dialog_on_escape)
+        
+        # Atajos adicionales con Shift
+        self.bind('<Shift-F12>', lambda e: self.open_barcode_manual())
+        self.bind('<Control-b>', lambda e: self.show_barcode_settings())
+    
+    def close_dialog_on_escape(self, event):
+        """Cerrar cualquier diálogo abierto con Escape"""
+        try:
+            focused_widget = self.focus_get()
+            if isinstance(focused_widget, ctk.CTkToplevel):
+                focused_widget.destroy()
+        except:
+            pass
+    
+    def open_barcode_scanner(self):
+        """Abrir diálogo de escaneo de códigos de barras"""
+        try:
+            # Callback para cuando se escanea un producto
+            def on_product_scanned(producto):
+                # Actualizar o agregar al carrito si estamos en ventas
+                if hasattr(self, 'current_frame') and hasattr(self.current_frame, 'carrito'):
+                    self.add_producto_desde_barcode(producto)
+                # O si estamos en inventario, mostrar detalles
+                elif hasattr(self, 'current_frame') and hasattr(self.current_frame, 'producto_seleccionado'):
+                    self.current_frame.mostrar_producto_formulario(producto)
+                # Sino, mostrar información del producto
+                else:
+                    self.mostrar_info_producto(producto)
+            
+            # Abrir diálogo de escaneo
+            barcode_dialog = BarcodeScanDialog(self, on_product_scanned)
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Error abriendo escáner de códigos: {str(e)}")
+    
+    def open_barcode_manual(self):
+        """Abrir entrada manual de código de barras"""
+        try:
+            from tkinter import simpledialog
+            
+            barcode = simpledialog.askstring(
+                "Entrada Manual",
+                "Ingrese el código de barras manualmente:",
+                parent=self
+            )
+            
+            if barcode:
+                producto = self.barcode_service.scan_product_by_barcode(barcode.strip())
+                if producto:
+                    self.mostrar_info_producto(producto)
+                else:
+                    messagebox.showinfo("No Encontrado", f"No se encontró producto con código: {barcode}")
+        
+        except Exception as e:
+            messagebox.showerror("Error", f"Error en entrada manual: {str(e)}")
+    
+    def mostrar_info_producto(self, producto):
+        """Mostrar información de producto escaneado"""
+        try:
+            info_text = f"""📦 Producto Escaneado
+            
+Nombre: {producto['nombre']}
+Precio: ${producto['precio']:.2f}
+Stock: {producto['stock']}
+Código: {producto.get('codigo_barras', 'N/A')}
+Categoría: {producto.get('categoria', 'Sin categoría')}
+Descripción: {producto.get('descripcion', 'Sin descripción')}
+"""
+            
+            messagebox.showinfo("Información del Producto", info_text)
+        
+        except Exception as e:
+            messagebox.showerror("Error", f"Error mostrando información: {str(e)}")
+    
+    def add_producto_desde_barcode(self, producto):
+        """Agregar producto al carrito desde código de barras"""
+        try:
+            # Verificar si estamos en el frame de ventas
+            if not hasattr(self, 'current_frame') or not self.current_frame:
+                return
+            
+            # Verificar stock disponible
+            if producto['stock'] <= 0:
+                messagebox.showwarning("Sin Stock", f"El producto '{producto['nombre']}' no tiene stock disponible")
+                return
+            
+            # Si el frame actual tiene soporte de carrito (VentasFrame)
+            if hasattr(self.current_frame, 'carrito') and callable(getattr(self.current_frame, 'actualizar_carrito_display')):
+                # Buscar si ya está en el carrito
+                for i, (item_producto, cantidad, descuento) in enumerate(self.current_frame.carrito):
+                    if item_producto and item_producto.id == producto.get('id'):
+                        if cantidad < producto['stock']:
+                            self.current_frame.carrito[i] = (item_producto, cantidad + 1, descuento)
+                            self.current_frame.actualizar_carrito_display()
+                            messagebox.showinfo("Agregado", f"Se agregó una unidad de '{producto['nombre']}'")
+                        else:
+                            messagebox.showwarning("Stock Límite", f"No hay más stock disponible de '{producto['nombre']}'")
+                        return
+            
+                # Si no está, agregarlo al carrito
+                self.current_frame.carrito.append((producto, 1, 0.0))
+                self.current_frame.actualizar_carrito_display()
+            
+                # Mostrar notificación
+                messagebox.showinfo("Agregado", f"'{producto['nombre']}' agregado al carrito\nStock restante: {producto['stock'] - 1}")
+            else:
+                # Mostrar mensaje informativo si no hay soporte de carrito
+                messagebox.showinfo(
+                    "Producto Escaneado", 
+                    f"Producto: {producto['nombre']}\nPrecio: ${producto['precio']:.2f}\nStock: {producto['stock']}\nCódigo: {producto.get('codigo_barras', 'N/A')}"
+                )
+        
+        except Exception as e:
+            messagebox.showerror("Error", f"Error procesando producto escaneado: {str(e)}")
+    
+    def show_barcode_settings(self):
+        """Mostrar configuración del lector de códigos"""
+        try:
+            # Obtener estadísticas
+            stats = self.barcode_service.get_barcode_statistics()
+            
+            settings_text = f"""⚙️ Configuración del Lector de Códigos
+            
+📊 Estadísticas:
+- Búsquedas exitosas: {stats.get('successful_lookups', 0)}
+- Búsquedas fallidas: {stats.get('failed_lookups', 0)}
+- Tasa de éxito: {stats.get('success_rate', 0):.1%}
+- Productos con códigos: {stats.get('products_with_barcodes', 0)}
+- Cobertura: {stats.get('barcode_coverage', 0):.1%}
+- Productos totales: {stats.get('total_products', 0)}
+
+📱 Hardware:
+- Cámara: {'Conectada' if self.barcode_service.barcode_service._camera and self.barcode_service.barcode_service._camera.isOpened() else 'No detectada'}
+- Escaneo activo: {'Sí' if self.barcode_service.barcode_service._running else 'No'}
+
+💡 Atajos:
+- F12: Abrir escáner
+- Shift+F12: Entrada manual
+- Ctrl+B: Esta configuración"""
+            
+            messagebox.showinfo("Configuración de Códigos", settings_text)
+        
+        except Exception as e:
+            messagebox.showerror("Error", f"Error obteniendo configuración: {str(e)}")
+    
+    def show_inventario_con_barcode(self):
+        """Mostrar inventario con soporte de códigos de barras"""
+        try:
+            from .inventario_barcode_frame import InventarioBarcodeFrame
+            
+            self.clear_main_area()
+            self.current_frame = InventarioBarcodeFrame(
+                self.main_area, 
+                self.inventario_sql_manager,
+                self.barcode_service
+            )
+            self.current_frame.grid(row=0, column=0, sticky="nsew")
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Error abriendo inventario con códigos: {str(e)}")
+            # Fallback al inventario normal
+            self.show_inventario()
 
     def actualizar_metricas_inicial(self):
         thread = threading.Thread(target=self.cargar_datos_iniciales)
