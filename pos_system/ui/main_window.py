@@ -16,7 +16,7 @@ from ..ui.login_window import LoginWindow
 from ..ui.invoice_dialog import InvoiceDialog
 from ..ui.barcode_scanner import BarcodeScanDialog
 from ..ui.inventario_barcode_frame import InventarioBarcodeFrame
-from ...config.settings import IVA_PORCENTAJE
+from config.settings import IVA_PORCENTAJE
 
 
 class MainWindow(ctk.CTk):
@@ -419,7 +419,7 @@ Descripción: {producto.get('descripcion', 'Sin descripción')}
 
     def cargar_datos_iniciales(self):
         try:
-            productos = self.inventario_manager.buscar_productos()
+            productos, _ = self.inventario_manager.buscar_productos()
             if not productos:
                 self.crear_datos_prueba()
         except Exception as e:
@@ -664,7 +664,7 @@ class VentasFrame(ctk.CTkFrame):
 
     def cargar_productos_venta(self):
         self.productos_listbox.delete(0, tk.END)
-        productos = self.inventario_manager.obtener_todos_los_productos()
+        productos, _ = self.inventario_manager.buscar_productos()
         
         for producto in productos:
             if producto.stock > 0:
@@ -675,7 +675,7 @@ class VentasFrame(ctk.CTkFrame):
         termino = self.search_producto_entry.get().lower()
         self.productos_listbox.delete(0, tk.END)
         
-        productos = self.inventario_manager.buscar_productos(termino)
+        productos, _ = self.inventario_manager.buscar_productos(termino)
         
         for producto in productos:
             if producto.stock > 0:
@@ -683,25 +683,35 @@ class VentasFrame(ctk.CTkFrame):
                 self.productos_listbox.insert(tk.END, display_text)
 
     def agregar_al_carrito(self, event):
+        print("DEBUG: agregar_al_carrito llamado")
         seleccion = self.productos_listbox.curselection()
+        print(f"DEBUG: selección: {seleccion}")
+        
         if seleccion:
             index = seleccion[0]
             display_text = self.productos_listbox.get(index)
+            print(f"DEBUG: texto seleccionado: {display_text}")
             producto_nombre = display_text.split(" - ")[0]
-            productos = self.inventario_manager.buscar_productos(producto_nombre)
+            productos, _ = self.inventario_manager.buscar_productos(producto_nombre)
             
             if productos:
                 producto = productos[0]
+                print(f"DEBUG: producto encontrado: {producto.nombre}")
                 if producto and producto.stock > 0:
-                    for item in self.carrito:
+                    for i, item in enumerate(self.carrito):
                         if item[0].id == producto.id:
                             if item[1] < producto.stock:
-                                item = (item[0], item[1] + 1, item[2])
+                                self.carrito[i] = (item[0], item[1] + 1, item[2])
                             break
                     else:
                         self.carrito.append((producto, 1, 0.0))
+                        print(f"DEBUG: producto agregado al carrito: {producto.nombre}")
                     
                     self.actualizar_carrito_display()
+            else:
+                print("DEBUG: No se encontraron productos")
+        else:
+            print("DEBUG: No hay selección")
 
     def actualizar_carrito_display(self):
         for item in self.carrito_tree.get_children():
@@ -709,11 +719,12 @@ class VentasFrame(ctk.CTkFrame):
         
         subtotal = 0
         for producto, cantidad, descuento in self.carrito:
-            item_subtotal = producto.precio * cantidad * (1 - descuento/100)
+            # Convert Decimal to float to avoid type errors
+            item_subtotal = float(producto.precio) * cantidad * (1 - descuento/100)
             self.carrito_tree.insert("", "end", values=(
                 producto.nombre,
                 cantidad,
-                f"C${producto.precio:,.2f}",
+                f"C${float(producto.precio):,.2f}",
                 f"C${item_subtotal:,.2f}"
             ))
             subtotal += item_subtotal
@@ -761,7 +772,16 @@ class VentasFrame(ctk.CTkFrame):
             return
 
         try:
-            venta = self.ventas_manager.crear_venta(self.carrito, self.inventario_manager)
+            # Convertir el carrito de tuplas a diccionarios para el API
+            carrito_dict = []
+            for producto, cantidad, descuento in self.carrito:
+                carrito_dict.append({
+                    'producto_id': producto.id,
+                    'cantidad': cantidad,
+                    'descuento': descuento
+                })
+            
+            venta = self.ventas_manager.crear_venta(carrito_dict, self.current_user['id'] if self.current_user else None)
             if venta:
                 messagebox.showinfo("Éxito", f"Venta procesada correctamente\nTotal: C${venta.total:,.2f}")
             self.carrito = []
@@ -769,6 +789,8 @@ class VentasFrame(ctk.CTkFrame):
             self.cargar_productos_venta()
         except ValueError as e:
             messagebox.showerror("Error", str(e))
+        except Exception as e:
+            messagebox.showerror("Error", f"Error procesando venta: {str(e)}")
 
     def cancelar_venta(self):
         if messagebox.askyesno("Confirmar", "¿Está seguro de cancelar la venta?"):
@@ -882,7 +904,7 @@ class InventarioFrame(ctk.CTkFrame):
         for item in self.productos_tree.get_children():
             self.productos_tree.delete(item)
         
-        productos = self.inventario_manager.obtener_todos_los_productos()
+        productos, _ = self.inventario_manager.buscar_productos()
         for producto in productos:
             self.productos_tree.insert("", "end", values=(
                 producto.nombre,

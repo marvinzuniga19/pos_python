@@ -5,6 +5,7 @@ import customtkinter as ctk
 import tkinter as tk
 from tkinter import messagebox
 from typing import Dict, Any
+from tkinter import ttk
 
 from ..services.inventario_barcode import inventory_barcode_service
 from ..ui.barcode_scanner import BarcodeScanDialog
@@ -117,6 +118,7 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
         lista_frame.grid_rowconfigure(0, weight=1)
         
         # Treeview con estilo personalizado
+        from tkinter import ttk
         style = ttk.Style()
         style.configure("Barcode.Treeview", 
                        background="#2B2B2B",

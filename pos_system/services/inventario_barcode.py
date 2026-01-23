@@ -8,7 +8,7 @@ import time
 
 from .inventario_sql import InventarioManager
 from .barcode_reader import BarcodeReaderService, BarcodeScanResult
-from .barcode_utils import BarcodeUtils
+
 from ..exceptions import (
     ProductoNoEncontradoError, 
     ValidationError,
@@ -65,16 +65,16 @@ class InventoryBarcodeService:
         """
         try:
             # Validar y formatear código de barras
-            barcode_data = BarcodeUtils.sanitize_barcode_input(barcode_data)
+            barcode_data = self.barcode_service.sanitize_barcode_input(barcode_data)
             if not barcode_data:
                 self.logger.warning("Código de barras vacío o inválido")
                 return None
             
             # Detectar tipo de código
-            barcode_type = BarcodeUtils.detect_barcode_type(barcode_data)
+            barcode_type = self.barcode_service.detect_barcode_type(barcode_data)
             
             # Validar formato
-            is_valid, error_msg = BarcodeUtils.validate_barcode(barcode_data, barcode_type)
+            is_valid, error_msg = self.barcode_service.validate_barcode(barcode_data, barcode_type)
             if not is_valid:
                 self.logger.warning(f"Código inválido: {barcode_data} - {error_msg}")
                 return None
@@ -130,12 +130,12 @@ class InventoryBarcodeService:
         """
         try:
             # Validar código de barras
-            barcode_data = BarcodeUtils.sanitize_barcode_input(barcode_data)
+            barcode_data = self.barcode_service.sanitize_barcode_input(barcode_data)
             if not barcode_data:
                 raise ValidationError("Código de barras requerido")
             
-            barcode_type = BarcodeUtils.detect_barcode_type(barcode_data)
-            is_valid, error_msg = BarcodeUtils.validate_barcode(barcode_data, barcode_type)
+            barcode_type = self.barcode_service.detect_barcode_type(barcode_data)
+            is_valid, error_msg = self.barcode_service.validate_barcode(barcode_data, barcode_type)
             if not is_valid:
                 raise ValidationError(f"Código inválido: {error_msg}")
             
@@ -200,7 +200,7 @@ class InventoryBarcodeService:
             if cantidad == 0:
                 return True
             
-            barcode_data = BarcodeUtils.sanitize_barcode_input(barcode_data)
+            barcode_data = self.barcode_service.sanitize_barcode_input(barcode_data)
             if not barcode_data:
                 raise ValidationError("Código de barras requerido")
             
@@ -317,50 +317,7 @@ class InventoryBarcodeService:
             self.logger.error(f"Error en importación masiva: {e}")
             return {'total': 0, 'importados': 0, 'fallidos': 0, 'errores': [str(e)]}
     
-    def generate_barcode_labels(self, product_ids: List[str] = None, limit: int = 100) -> bytes:
-        """
-        Generar etiquetas con códigos de barras para productos
-        
-        Args:
-            product_ids: Lista de IDs de productos (None para todos)
-            limit: Límite de productos
-            
-        Returns:
-            Bytes de la imagen con etiquetas
-        """
-        try:
-            from .barcode_utils import BarcodePrinter
-            
-            # Obtener productos
-            if product_ids:
-                productos = []
-                for pid in product_ids:
-                    producto = self.inventario_service.obtener_producto(pid)
-                    if producto and producto.codigo_barras:
-                        productos.append(producto)
-            else:
-                # Obtener productos con código de barras
-                todos = self.inventario_service.buscar_productos(solo_activos=True)[0]
-                productos = [p for p in todos if p.codigo_barras][:limit]
-            
-            if not productos:
-                raise ValidationError("No hay productos con códigos de barras")
-            
-            # Generar etiquetas
-            printer = BarcodePrinter()
-            labels_img = printer.generate_multiple_labels(
-                [self._producto_to_dict(p) for p in productos]
-            )
-            
-            # Convertir a bytes
-            from io import BytesIO
-            buffer = BytesIO()
-            labels_img.save(buffer, format='PNG')
-            return buffer.getvalue()
-            
-        except Exception as e:
-            self.logger.error(f"Error generando etiquetas: {e}")
-            return b""
+    
     
     def get_barcode_statistics(self) -> Dict:
         """Obtener estadísticas de uso de códigos de barras"""
