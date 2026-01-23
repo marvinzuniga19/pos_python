@@ -1,7 +1,7 @@
 from typing import Dict, List, Optional
 from datetime import date, datetime, timedelta
-from .inventario import InventarioManager
-from .ventas import VentasManager
+from .inventario_sql import InventarioManager
+from .ventas_sql import VentasManager
 
 
 class ReportesManager:
@@ -31,8 +31,8 @@ class ReportesManager:
         }
 
     def _calcular_metricas_clave(self, fecha_inicio: date, fecha_fin: date) -> Dict:
-        ventas = self.ventas_manager.obtener_ventas_por_fecha(fecha_inicio, fecha_fin)
-        productos = self.inventario_manager.obtener_todos_los_productos()
+        ventas = self.ventas_manager.buscar_ventas()
+        productos = self.inventario_manager.buscar_productos()
         
         total_dias = (fecha_fin - fecha_inicio).days + 1
         
@@ -94,7 +94,7 @@ class ReportesManager:
         }
 
     def generar_reporte_productos(self) -> Dict:
-        productos = self.inventario_manager.obtener_todos_los_productos()
+        productos = self.inventario_manager.buscar_productos()
         productos_mas_vendidos = self.ventas_manager.obtener_productos_mas_vendidos(10)
         
         productos_con_stock = [p for p in productos if p.stock > 0]
@@ -137,7 +137,7 @@ class ReportesManager:
         if fecha_fin is None:
             fecha_fin = date.today()
 
-        ventas = self.ventas_manager.obtener_ventas_por_fecha(fecha_inicio, fecha_fin)
+        ventas = self.ventas_manager.buscar_ventas()
         
         ingresos_totales = sum(v.total for v in ventas)
         subtotal_ventas = sum(v.subtotal for v in ventas)

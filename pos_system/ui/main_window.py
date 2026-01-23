@@ -410,23 +410,7 @@ Descripción: {producto.get('descripcion', 'Sin descripción')}
         except Exception as e:
             messagebox.showerror("Error", f"Error obteniendo configuración: {str(e)}")
     
-    def show_inventario_con_barcode(self):
-        """Mostrar inventario con soporte de códigos de barras"""
-        try:
-            from .inventario_barcode_frame import InventarioBarcodeFrame
-            
-            self.clear_main_area()
-            self.current_frame = InventarioBarcodeFrame(
-                self.main_area, 
-                self.inventario_sql_manager,
-                self.barcode_service
-            )
-            self.current_frame.grid(row=0, column=0, sticky="nsew")
-            
-        except Exception as e:
-            messagebox.showerror("Error", f"Error abriendo inventario con códigos: {str(e)}")
-            # Fallback al inventario normal
-            self.show_inventario()
+
 
     def actualizar_metricas_inicial(self):
         thread = threading.Thread(target=self.cargar_datos_iniciales)
@@ -435,7 +419,7 @@ Descripción: {producto.get('descripcion', 'Sin descripción')}
 
     def cargar_datos_iniciales(self):
         try:
-            productos = self.inventario_manager.obtener_todos_los_productos()
+            productos = self.inventario_manager.buscar_productos()
             if not productos:
                 self.crear_datos_prueba()
         except Exception as e:

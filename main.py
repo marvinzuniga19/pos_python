@@ -22,9 +22,7 @@ def check_and_setup_database():
             from config.database import create_tables, SessionLocal
             create_tables()
             
-            # Ejecutar migración inicial
-            from database.migration import run_migration
-            run_migration()
+            # La migración inicial se maneja automáticamente con SQLAlchemy
             
             print("✅ Base de datos SQLite creada exitosamente")
         except Exception as e:
