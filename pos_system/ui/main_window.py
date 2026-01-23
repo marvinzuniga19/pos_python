@@ -214,7 +214,7 @@ class MainWindow(ctk.CTk):
 
     def show_ventas(self):
         self.clear_main_area()
-        self.current_frame = VentasFrame(self.main_area, self.ventas_manager, self.inventario_manager)
+        self.current_frame = VentasFrame(self.main_area, self.ventas_manager, self.inventario_manager, self.current_user)
         self.current_frame.grid(row=0, column=0, sticky="nsew")
 
     def show_inventario(self):
@@ -568,10 +568,11 @@ Ingresos: C${metricas['resumen_mensual']['ingresos']:,.2f}"""
 
 
 class VentasFrame(ctk.CTkFrame):
-    def __init__(self, parent, ventas_manager: VentasManager, inventario_manager: InventarioManager):
+    def __init__(self, parent, ventas_manager: VentasManager, inventario_manager: InventarioManager, current_user=None):
         super().__init__(parent)
         self.ventas_manager = ventas_manager
         self.inventario_manager = inventario_manager
+        self.current_user = current_user
         self.carrito = []
         self.setup_ui()
 
