@@ -59,6 +59,7 @@ class MainWindow(ctk.CTk):
         self.barcode_sql_service = self.barcode_service  # Alias para consistencia
         
         self.setup_ui()
+        self.setup_keyboard_shortcuts()
         self.actualizar_metricas_inicial()
         
         # Mostrar info de usuario
@@ -91,7 +92,7 @@ class MainWindow(ctk.CTk):
     def setup_ui(self):
         self.sidebar = ctk.CTkFrame(self, width=250, corner_radius=0)
         self.sidebar.grid(row=0, column=0, sticky="nsew")
-        self.sidebar.grid_rowconfigure(9, weight=1)
+        self.sidebar.grid_rowconfigure(10, weight=1)
 
         self.main_area = ctk.CTkFrame(self)
         self.main_area.grid(row=0, column=1, sticky="nsew", padx=10, pady=10)
@@ -168,7 +169,7 @@ class MainWindow(ctk.CTk):
             fg_color="#2196F3",
             hover_color="#1976D2"
         )
-        self.sidebar_button_barcode.grid(row=8, column=0, padx=20, pady=10)
+        self.sidebar_button_barcode.grid(row=7, column=0, padx=20, pady=10)
         
         # Info de usuario y atajos
         shortcuts_frame = ctk.CTkFrame(self.sidebar)
@@ -201,7 +202,7 @@ class MainWindow(ctk.CTk):
             fg_color="gray",
             hover_color="darkgray"
         )
-        self.logout_button.grid(row=9, column=0, padx=20, pady=(5, 20))
+        self.logout_button.grid(row=8, column=0, padx=20, pady=(5, 20))
 
     def setup_main_content(self):
         self.current_frame = None
@@ -280,6 +281,9 @@ class MainWindow(ctk.CTk):
     def open_barcode_scanner(self):
         """Abrir diálogo de escaneo de códigos de barras"""
         try:
+            # Asegurar que la ventana principal esté completamente inicializada
+            self.update_idletasks()
+            
             # Callback para cuando se escanea un producto
             def on_product_scanned(producto):
                 # Actualizar o agregar al carrito si estamos en ventas
@@ -294,6 +298,9 @@ class MainWindow(ctk.CTk):
             
             # Abrir diálogo de escaneo
             barcode_dialog = BarcodeScanDialog(self, on_product_scanned)
+            
+            # Esperar a que el diálogo se cierre
+            self.wait_window(barcode_dialog)
             
         except Exception as e:
             messagebox.showerror("Error", f"Error abriendo escáner de códigos: {str(e)}")

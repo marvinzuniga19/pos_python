@@ -115,7 +115,7 @@ class BarcodeScannerFrame(ctk.CTkFrame):
         )
         self.start_button.pack(pady=10)
         
-        # Configuración de cámara
+        # Configuración de escáner
         config_label = ctk.CTkLabel(
             controls_frame,
             text="⚙️ Configuración",
@@ -123,7 +123,28 @@ class BarcodeScannerFrame(ctk.CTkFrame):
         )
         config_label.pack(pady=(20, 10))
         
-        # Selección de cámara
+        # Modo de escaneo
+        ctk.CTkLabel(controls_frame, text="Modo de Escaneo:").pack()
+        self.scan_mode_var = tk.StringVar(value="auto")
+        self.scan_mode_combo = ctk.CTkComboBox(
+            controls_frame,
+            variable=self.scan_mode_var,
+            values=["auto", "camera", "keyboard"],
+            width=180,
+            command=self._on_scan_mode_changed
+        )
+        self.scan_mode_combo.pack(pady=(5, 10))
+        
+        # Estado del dispositivo
+        self.device_status_label = ctk.CTkLabel(
+            controls_frame,
+            text="🔍 Detectando dispositivos...",
+            font=ctk.CTkFont(size=11),
+            text_color="gray"
+        )
+        self.device_status_label.pack(pady=(5, 10))
+        
+        # Selección de cámara (solo visible en modo cámara)
         ctk.CTkLabel(controls_frame, text="Cámara:").pack()
         self.camera_var = tk.StringVar(value="0")
         self.camera_combo = ctk.CTkComboBox(
@@ -493,6 +514,60 @@ Formatos Detectados:
             self.logger.error(f"Error actualizando estadísticas: {e}")
             self.after(5000, self._update_stats)  # Reintentar en 5 segundos
     
+    def _on_scan_mode_changed(self, value):
+        """Manejar cambio de modo de escaneo"""
+        try:
+            if hasattr(self, 'scanner_frame') and self.scanner_frame:
+                self.scanner_frame.barcode_service.set_scan_mode(value)
+            self.logger.info(f"Modo de escaneo cambiado: {value}")
+            
+            # Actualizar visibilidad de controles de cámara
+            self._update_camera_controls_visibility(value)
+            
+            # Actualizar estado de dispositivo
+            self._update_device_status(value)
+            
+        except Exception as e:
+            self.logger.error(f"Error cambiando modo de escaneo: {e}")
+    
+    def _update_camera_controls_visibility(self, mode: str):
+        """Actualizar visibilidad de controles de cámara según modo"""
+        try:
+            if hasattr(self, 'camera_combo') and hasattr(self, 'resolution_combo'):
+                if mode == 'keyboard':
+                    # Ocultar controles de cámara en modo teclado
+                    self.camera_combo.pack_forget()
+                    self.resolution_combo.pack_forget()
+                else:
+                    # Mostrar controles de cámara en modo auto o cámara
+                    if not hasattr(self, '_camera_controls_hidden'):
+                        self.camera_combo.pack(pady=(5, 5))
+                        self.resolution_combo.pack(pady=(5, 10))
+        except Exception as e:
+            self.logger.error(f"Error actualizando visibilidad de controles: {e}")
+    
+    def _update_device_status(self, mode: str):
+        """Actualizar etiqueta de estado del dispositivo"""
+        try:
+            if hasattr(self, 'device_status_label'):
+                if mode == 'auto':
+                    self.device_status_label.configure(text="🔍 Detectando automáticamente...")
+                elif mode == 'camera':
+                    self.device_status_label.configure(text="📷 Modo cámara activado")
+                elif mode == 'keyboard':
+                    self.device_status_label.configure(text="⌨️ Esperando escáner USB/Infrarrojo...")
+                    
+                # Obtener dispositivos detectados
+                if hasattr(self, 'scanner_frame') and self.scanner_frame:
+                    devices = self.scanner_frame.barcode_service.get_available_devices()
+                    if devices:
+                        device_names = [d.name for d in devices]
+                        status_text = f"✅ Dispositivos: {', '.join(device_names)}"
+                        self.device_status_label.configure(text=status_text)
+                        
+        except Exception as e:
+            self.logger.error(f"Error actualizando estado del dispositivo: {e}")
+    
     def _on_camera_changed(self, value):
         """Manejar cambio de cámara"""
         self.camera_index = int(value)
@@ -588,9 +663,12 @@ class BarcodeScanDialog(ctk.CTkToplevel):
         self.geometry("800x600")
         self.resizable(False, False)
         
-        # Hacer modal
-        self.transient(parent)
-        self.grab_set()
+        # Hacer modal (con manejo de errores)
+        try:
+            self.transient(parent)
+            self.grab_set()
+        except Exception as e:
+            self.logger.warning(f"No se pudo hacer modal el diálogo: {e}")
         
         # Centrar en pantalla padre
         self._center_dialog()
@@ -603,51 +681,88 @@ class BarcodeScanDialog(ctk.CTkToplevel):
     
     def _center_dialog(self):
         """Centrar diálogo en ventana padre"""
-        self.parent.update_idletasks()
-        parent_x = self.parent.winfo_x()
-        parent_y = self.parent.winfo_y()
-        parent_width = self.parent.winfo_width()
-        parent_height = self.parent.winfo_height()
-        
-        dialog_width = 800
-        dialog_height = 600
-        
-        x = parent_x + (parent_width // 2) - (dialog_width // 2)
-        y = parent_y + (parent_height // 2) - (dialog_height // 2)
-        
-        self.geometry(f"{dialog_width}x{dialog_height}+{x}+{y}")
+        try:
+            self.parent.update_idletasks()
+            parent_x = self.parent.winfo_x()
+            parent_y = self.parent.winfo_y()
+            parent_width = self.parent.winfo_width()
+            parent_height = self.parent.winfo_height()
+            
+            dialog_width = 800
+            dialog_height = 600
+            
+            x = parent_x + (parent_width // 2) - (dialog_width // 2)
+            y = parent_y + (parent_height // 2) - (dialog_height // 2)
+            
+            self.geometry(f"{dialog_width}x{dialog_height}+{x}+{y}")
+        except Exception as e:
+            # Fallback: centrar en pantalla si el padre no está disponible
+            try:
+                screen_width = self.winfo_screenwidth()
+                screen_height = self.winfo_screenheight()
+                dialog_width = 800
+                dialog_height = 600
+                
+                x = (screen_width // 2) - (dialog_width // 2)
+                y = (screen_height // 2) - (dialog_height // 2)
+                
+                self.geometry(f"{dialog_width}x{dialog_height}+{x}+{y}")
+            except Exception as fallback_e:
+                # Último recurso: posición por defecto
+                self.geometry("800x600+100+100")
     
     def _create_widgets(self):
         """Crear widgets del diálogo"""
-        # Frame principal
-        main_frame = ctk.CTkFrame(self)
-        main_frame.pack(fill="both", expand=True, padx=20, pady=20)
-        
-        # Scanner frame
-        self.scanner_frame = BarcodeScannerFrame(main_frame, self._on_product_scanned)
-        self.scanner_frame.pack(fill="both", expand=True)
-        
-        # Frame de botones inferior
-        button_frame = ctk.CTkFrame(main_frame)
-        button_frame.pack(fill="x", pady=(10, 0))
-        
-        # Botón de cierre
-        close_button = ctk.CTkButton(
-            button_frame,
-            text="❌ Cerrar",
-            command=self._on_close,
-            width=100
-        )
-        close_button.pack(side="right", padx=10)
-        
-        # Botón de entrada manual
-        manual_button = ctk.CTkButton(
-            button_frame,
-            text="⌨️ Entrada Manual",
-            command=self._on_manual_entry,
-            width=120
-        )
-        manual_button.pack(side="right", padx=10)
+        try:
+            # Frame principal
+            main_frame = ctk.CTkFrame(self)
+            main_frame.pack(fill="both", expand=True, padx=20, pady=20)
+            
+            # Scanner frame
+            self.scanner_frame = BarcodeScannerFrame(main_frame, self._on_product_scanned)
+            self.scanner_frame.pack(fill="both", expand=True)
+            
+            # Frame de botones inferior
+            button_frame = ctk.CTkFrame(main_frame)
+            button_frame.pack(fill="x", pady=(10, 0))
+            
+            # Botón de cierre
+            close_button = ctk.CTkButton(
+                button_frame,
+                text="❌ Cerrar",
+                command=self._on_close,
+                width=100
+            )
+            close_button.pack(side="right", padx=10)
+            
+            # Botón de entrada manual
+            manual_button = ctk.CTkButton(
+                button_frame,
+                text="⌨️ Entrada Manual",
+                command=self._on_manual_entry,
+                width=120
+            )
+            manual_button.pack(side="right", padx=10)
+            
+        except Exception as e:
+            self.logger.error(f"Error creando widgets del diálogo: {e}")
+            # Widget básico de error si falla la creación
+            error_frame = ctk.CTkFrame(self)
+            error_frame.pack(fill="both", expand=True, padx=20, pady=20)
+            
+            error_label = ctk.CTkLabel(
+                error_frame,
+                text=f"Error al inicializar el escáner:\n{str(e)}",
+                text_color="red"
+            )
+            error_label.pack(pady=20)
+            
+            close_button = ctk.CTkButton(
+                error_frame,
+                text="Cerrar",
+                command=self._on_close
+            )
+            close_button.pack(pady=10)
     
     def _on_product_scanned(self, producto):
         """Manejar producto escaneado"""

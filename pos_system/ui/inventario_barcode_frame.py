@@ -290,10 +290,14 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
     def open_barcode_scanner(self):
         """Abrir el diálogo de escaneo"""
         try:
+            # Asegurar que la ventana esté completamente inicializada
+            self.update_idletasks()
+            
             def on_product_scanned(producto):
                 self.mostrar_producto_formulario(producto)
             
             dialog = BarcodeScanDialog(self, on_product_scanned)
+            self.wait_window(dialog)
             
         except Exception as e:
             messagebox.showerror("Error", f"Error abriendo escáner: {str(e)}")

@@ -15,6 +15,7 @@ import logging
 
 from ..exceptions import POSError, ValidationError
 from ..logging_config import get_logger
+from .input_device_service import input_device_service, ScannerDevice
 
 
 @dataclass
@@ -59,7 +60,7 @@ class BarcodeReaderService:
         self._thread = None
         self._result_queue = queue.Queue(maxsize=100)
         self._callbacks = []
-        self._last_scanned = set()
+        self._last_scanned = {}  # Cambiado a diccionario para poder usar .items()
         self._scan_cooldown = 1.0  # segundos entre escaneos del mismo código
         
         # Configuración de cámara
@@ -71,20 +72,63 @@ class BarcodeReaderService:
         self._enable_preprocessing = True
         self._enable_postprocessing = True
         
+        # Modo de escaneo
+        self._scan_mode = 'auto'  # 'auto', 'camera', 'keyboard'
+        self._current_devices = []
+        self._preferred_device = None
+        
+        # Servicio de dispositivos de entrada
+        self._input_service = input_device_service
+        self._input_service.add_device_callback(self._on_device_detected)
+        
         # Estadísticas
         self._stats = {
             'total_scans': 0,
             'successful_scans': 0,
             'failed_scans': 0,
-            'formats_detected': {}
+            'formats_detected': {},
+            'scan_mode': 'auto',
+            'device_type': 'none'
         }
     
+    def set_scan_mode(self, mode: str = 'auto'):
+        """Configurar modo de escaneo"""
+        if mode not in ['auto', 'camera', 'keyboard']:
+            raise ValueError(f"Modo no válido: {mode}")
+        
+        self._scan_mode = mode
+        self._stats['scan_mode'] = mode
+        self.logger.info(f"Modo de escaneo configurado: {mode}")
+        
+        # Actualizar servicio de entrada si es necesario
+        if hasattr(self, '_input_service'):
+            self._input_service.set_detection_mode(mode)
+
     def set_camera_config(self, camera_index: int = 0, resolution: Tuple[int, int] = (640, 480), fps: int = 30):
         """Configurar parámetros de cámara"""
         self._camera_index = camera_index
         self._resolution = resolution
         self._fps = fps
         self.logger.info(f"Cámara configurada: index={camera_index}, resolution={resolution}, fps={fps}")
+    
+    def get_available_devices(self) -> List[ScannerDevice]:
+        """Obtener lista de dispositivos disponibles"""
+        return self._input_service.get_available_devices()
+    
+    def _on_device_detected(self, device: ScannerDevice):
+        """Manejar detección de nuevo dispositivo"""
+        self._current_devices.append(device)
+        
+        # Seleccionar automáticamente dispositivo preferido en modo auto
+        if self._scan_mode == 'auto' and not self._preferred_device:
+            if device.type == 'keyboard_hid':
+                self._preferred_device = device
+                self._stats['device_type'] = 'keyboard_hid'
+                self.logger.info(f"Dispositivo preferido seleccionado: {device.name}")
+            elif device.type == 'camera' and not self._preferred_device:
+                self._preferred_device = device
+                self._stats['device_type'] = 'camera'
+                self.logger.info(f"Dispositivo preferido seleccionado: {device.name}")
     
     def add_callback(self, callback: Callable[[BarcodeScanResult], None]):
         """Agregar callback para cuando se detecta un código"""
@@ -326,17 +370,130 @@ class BarcodeReaderService:
         
         self.logger.info("Bucle de captura detenido")
     
+    def _keyboard_monitor_loop(self):
+        """Bucle de monitoreo para escáneres de teclado"""
+        self.logger.info("Iniciando monitoreo de escáner HID")
+        
+        # Agregar callback para capturar códigos del teclado
+        def on_keyboard_scan(barcode_data: str):
+            """Procesar código escaneado desde teclado"""
+            try:
+                # Crear resultado de escaneo
+                result = BarcodeScanResult(
+                    barcode_type='UNKNOWN',  # Los escáneres HID no detectan tipo
+                    data=barcode_data.strip(),
+                    quality=0.95,  # Alta confianza para escáneres dedicados
+                    timestamp=time.time(),
+                    bbox=None,  # No hay información visual
+                    image=None
+                )
+                
+                # Procesar resultado
+                if not self._is_duplicate(result):
+                    self._process_scan_result(result)
+                    self._mark_as_scanned(result)
+                    
+            except Exception as e:
+                self.logger.error(f"Error procesando escaneo de teclado: {e}")
+        
+        # Conectar al servicio de entrada (esto se hará mediante eventos)
+        # Por ahora, simulamos con un bucle de espera
+        # En la implementación real, esto se conectaría a los eventos del InputDeviceService
+        last_check = time.time()
+        
+        while self._running:
+            try:
+                # Verificar si hay nuevos escaneos procesados
+                time.sleep(0.1)  # Reducir uso de CPU
+                
+                # Aquí se integraría con el InputDeviceService
+                # Por ahora, mantenemos el bucle activo
+                
+            except Exception as e:
+                self.logger.error(f"Error en bucle de monitoreo de teclado: {e}")
+                time.sleep(0.1)
+        
+        self.logger.info("Bucle de monitoreo de teclado detenido")
+    
+    def _process_scan_result(self, result: BarcodeScanResult):
+        """Procesar resultado de escaneo (para uso interno)"""
+        # Agregar a la cola de resultados
+        try:
+            self._result_queue.put_nowait(result)
+        except queue.Full:
+            self.logger.warning("Cola de resultados llena, ignorando escaneo")
+        
+        # Notificar callbacks
+        for callback in self._callbacks:
+            try:
+                callback(result)
+            except Exception as e:
+                self.logger.error(f"Error en callback de código de barras: {e}")
+        
+        # Actualizar estadísticas
+        self._stats['total_scans'] += 1
+        self._stats['successful_scans'] += 1
+        
+        # Actualizar formatos detectados
+        barcode_type = result.barcode_type
+        if barcode_type not in self._stats['formats_detected']:
+            self._stats['formats_detected'][barcode_type] = 0
+        self._stats['formats_detected'][barcode_type] += 1
+    
     def start_scanning(self) -> bool:
         """Iniciar escaneo continuo"""
         if self._running:
             self.logger.warning("El escaneo ya está en ejecución")
             return True
         
-        if not self.initialize_camera():
-            return False
+        # Iniciar detección de dispositivos
+        self._input_service.start_detection(self._scan_mode)
+        
+        # Determinar método de escaneo basado en modo y dispositivos disponibles
+        if self._scan_mode == 'auto':
+            # Esperar un poco para detectar dispositivos
+            time.sleep(1.0)
+            devices = self._input_service.get_available_devices()
+            
+            # Preferir lectores HID sobre cámara
+            hid_devices = [d for d in devices if d.type == 'keyboard_hid']
+            camera_devices = [d for d in devices if d.type == 'camera']
+            
+            if hid_devices:
+                self._preferred_device = hid_devices[0]
+                self._stats['device_type'] = 'keyboard_hid'
+                self.logger.info(f"Usando escáner HID: {self._preferred_device.name}")
+                # Los escáneres HID no necesitan inicialización de cámara
+            elif camera_devices:
+                self._preferred_device = camera_devices[0]
+                self._stats['device_type'] = 'camera'
+                self.logger.info(f"Usando cámara: {self._preferred_device.name}")
+                if not self.initialize_camera():
+                    return False
+            else:
+                # Último recurso: intentar cámara
+                self._stats['device_type'] = 'camera'
+                if not self.initialize_camera():
+                    return False
+                    
+        elif self._scan_mode == 'camera':
+            self._stats['device_type'] = 'camera'
+            if not self.initialize_camera():
+                return False
+                
+        elif self._scan_mode == 'keyboard':
+            self._stats['device_type'] = 'keyboard_hid'
+            # Los escáneres de teclado funcionan sin inicialización de cámara
         
         self._running = True
-        self._thread = threading.Thread(target=self._capture_loop, daemon=True)
+        
+        # Iniciar bucle apropiado según dispositivo
+        if self._stats['device_type'] == 'camera':
+            self._thread = threading.Thread(target=self._capture_loop, daemon=True)
+        else:
+            # Para escáneres HID, solo monitorear estado
+            self._thread = threading.Thread(target=self._keyboard_monitor_loop, daemon=True)
+        
         self._thread.start()
         
         self.logger.info("Escaneo de códigos de barras iniciado")
@@ -349,17 +506,16 @@ class BarcodeReaderService:
         
         self._running = False
         
-        if self._thread and self._thread.is_alive():
+        # Detener servicio de entrada
+        if hasattr(self, '_input_service'):
+            self._input_service.stop_detection()
+        
+        # Limpiar cámara solo si se está usando
+        if self._stats.get('device_type') == 'camera':
+            self._cleanup_camera()
+        
+        if self._thread:
             self._thread.join(timeout=2.0)
-        
-        self._cleanup_camera()
-        
-        # Limpiar cola
-        while not self._result_queue.empty():
-            try:
-                self._result_queue.get_nowait()
-            except queue.Empty:
-                break
         
         self.logger.info("Escaneo de códigos de barras detenido")
     

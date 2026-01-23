@@ -1,0 +1,43 @@
+# Requirements alternativo para sistemas con problemas de compilación
+# Use este archivo si requirements.txt falla
+
+# Core dependencies
+customtkinter==5.2.2
+python-dotenv==1.0.1
+
+# Database dependencies
+sqlalchemy==2.0.25
+alembic==1.13.1
+
+# Authentication
+bcrypt==4.1.2
+PyJWT==2.8.0
+
+# Image processing (versiones estables)
+numpy==1.24.3
+Pillow==10.1.0
+
+# Barcode processing
+opencv-python==4.8.1.78
+pyzbar==0.1.9
+qrcode[pil]==7.4.2
+
+# Input device detection
+pynput==1.7.6
+
+# PDF generation
+reportlab==4.0.8
+
+# Scheduling
+schedule==1.2.0
+
+# Testing (opcional)
+pytest==7.4.3
+pytest-cov==4.1.0
+
+# Excel/CSV (alternativas a pandas)
+openpyxl==3.1.2
+xlsxwriter==3.1.9
+
+# NOTA: Si pandas es absolutamente necesario, intente:
+# pip install pandas==2.1.4 --no-build-isolation
