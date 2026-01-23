@@ -88,7 +88,7 @@ class Venta:
         self.detalles = detalles
         self.fecha = datetime.now()
         self.subtotal = self._calcular_subtotal()
-        self.iva = self.subtotal * 0.16
+        self.iva = self.subtotal * 0.15  # Cambiado a 15%
         self.total = self.subtotal + self.iva
 
     def _calcular_subtotal(self) -> float:
@@ -97,7 +97,7 @@ class Venta:
     def agregar_detalle(self, detalle: DetalleVenta):
         self.detalles.append(detalle)
         self.subtotal = self._calcular_subtotal()
-        self.iva = self.subtotal * 0.16
+        self.iva = self.subtotal * 0.15  # Cambiado a 15%
         self.total = self.subtotal + self.iva
 
     def to_dict(self) -> Dict:

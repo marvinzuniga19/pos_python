@@ -108,5 +108,16 @@
     "categoria": "Electrónica",
     "fecha_creacion": "2026-01-22T16:19:30.830632",
     "fecha_actualizacion": "2026-01-22T16:19:30.830646"
+  },
+  {
+    "id": "5f5dbb93-f78a-49b3-bd50-6471b5af5fba",
+    "nombre": "Silla ejecutiva",
+    "precio": 250.0,
+    "stock": 25,
+    "codigo_barras": "",
+    "descripcion": "",
+    "categoria": "muebles",
+    "fecha_creacion": "2026-01-22T17:39:38.744287",
+    "fecha_actualizacion": "2026-01-22T17:39:38.744306"
   }
 ]

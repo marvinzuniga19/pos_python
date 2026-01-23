@@ -1,30 +1,75 @@
 import customtkinter as ctk
 from typing import Dict, Any
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import messagebox, ttk, filedialog
 from datetime import date, datetime
 import threading
+import os
 
 from ..services.inventario import InventarioManager
 from ..services.ventas import VentasManager
 from ..services.reportes import ReportesManager
+from ..services.auth import auth_manager
+from ..services.excel_reports import excel_generator
+from ..services.invoice_generator import invoice_generator
+from ..ui.login_window import LoginWindow
+from ..ui.invoice_dialog import InvoiceDialog
+from config.settings import IVA_PORCENTAJE
 
 
 class MainWindow(ctk.CTk):
     def __init__(self):
         super().__init__()
         
-        self.title("Sistema de Punto de Venta")
+        self.title("Sistema de Punto de Venta v2.0")
         self.geometry("1200x700")
         self.configure_window()
         
+        self.current_user = None
+        
+        # Ocultar ventana principal hasta login
+        self.withdraw()
+        
+        # Iniciar ventana de login
+        self.login_window = LoginWindow(self)
+    
+    def setup_ui_with_auth(self):
+        """Configurar UI después de autenticación exitosa"""
+        if not self.current_user:
+            messagebox.showerror("Error", "No hay usuario autenticado")
+            self.quit()
+            return
+        
+        # Inicializar managers (actualizados para PostgreSQL)
         self.inventario_manager = InventarioManager()
         self.ventas_manager = VentasManager()
         self.reportes_manager = ReportesManager(self.inventario_manager, self.ventas_manager)
         
         self.setup_ui()
-        
         self.actualizar_metricas_inicial()
+        
+        # Mostrar info de usuario
+        self.mostrar_info_usuario()
+    
+    def mostrar_info_usuario(self):
+        """Mostrar información del usuario actual"""
+        if self.current_user:
+            user_info = f"👤 {self.current_user['nombre_completo']} ({self.current_user['rol'].title()})"
+            if hasattr(self, 'user_label'):
+                self.user_label.configure(text=user_info)
+    
+    def logout(self):
+        """Cerrar sesión"""
+        if messagebox.askyesno("Cerrar Sesión", "¿Está seguro que desea cerrar sesión?"):
+            self.current_user = None
+            self.destroy()
+            # Reiniciar aplicación
+            from main import main
+            main()
+    
+    def check_admin_permissions(self):
+        """Verificar si el usuario tiene permisos de administrador"""
+        return self.current_user and self.current_user['rol'] == 'admin'
 
     def configure_window(self):
         self.grid_columnconfigure(1, weight=1)
@@ -33,7 +78,7 @@ class MainWindow(ctk.CTk):
     def setup_ui(self):
         self.sidebar = ctk.CTkFrame(self, width=250, corner_radius=0)
         self.sidebar.grid(row=0, column=0, sticky="nsew")
-        self.sidebar.grid_rowconfigure(7, weight=1)
+        self.sidebar.grid_rowconfigure(9, weight=1)
 
         self.main_area = ctk.CTkFrame(self)
         self.main_area.grid(row=0, column=1, sticky="nsew", padx=10, pady=10)
@@ -92,6 +137,34 @@ class MainWindow(ctk.CTk):
             height=40
         )
         self.sidebar_button_5.grid(row=6, column=0, padx=20, pady=10)
+        
+        self.sidebar_button_6 = ctk.CTkButton(
+            self.sidebar, 
+            text="🧾 Facturas", 
+            command=self.show_facturas,
+            height=40
+        )
+        self.sidebar_button_6.grid(row=7, column=0, padx=20, pady=10)
+        
+        # Info de usuario
+        self.user_label = ctk.CTkLabel(
+            self.sidebar,
+            text="👤 Usuario",
+            font=ctk.CTkFont(size=12),
+            text_color="gray"
+        )
+        self.user_label.grid(row=8, column=0, padx=20, pady=(20, 5))
+        
+        # Botón cerrar sesión
+        self.logout_button = ctk.CTkButton(
+            self.sidebar,
+            text="🚪 Cerrar Sesión",
+            command=self.logout,
+            height=35,
+            fg_color="gray",
+            hover_color="darkgray"
+        )
+        self.logout_button.grid(row=9, column=0, padx=20, pady=(5, 20))
 
     def setup_main_content(self):
         self.current_frame = None
@@ -125,6 +198,14 @@ class MainWindow(ctk.CTk):
         self.clear_main_area()
         self.current_frame = ConfiguracionFrame(self.main_area)
         self.current_frame.grid(row=0, column=0, sticky="nsew")
+    
+    def show_facturas(self):
+        """Mostrar ventana de facturación"""
+        try:
+            invoice_dialog = InvoiceDialog(self)
+            self.wait_window(invoice_dialog)
+        except Exception as e:
+            messagebox.showerror("Error", f"Error abriendo módulo de facturas: {str(e)}")
 
     def actualizar_metricas_inicial(self):
         thread = threading.Thread(target=self.cargar_datos_iniciales)
@@ -246,21 +327,21 @@ class DashboardFrame(ctk.CTkFrame):
             productos_vendidos = self.reportes_manager.ventas_manager.obtener_productos_mas_vendidos(5)
 
             self.card_ventas_hoy.configure(text=str(metricas['resumen_diario']['ventas']))
-            self.card_ingresos_hoy.configure(text=f"${metricas['resumen_diario']['ingresos']:.2f}")
+            self.card_ingresos_hoy.configure(text=f"C${metricas['resumen_diario']['ingresos']:,.2f}")
             self.card_productos.configure(text=str(metricas['inventario']['total_productos']))
             self.card_stock_bajo.configure(text=str(metricas['inventario']['productos_bajo_stock']))
 
             ventas_info = f"""Ventas Hoy: {metricas['resumen_diario']['ventas']}
-Ingresos: ${metricas['resumen_diario']['ingresos']:.2f}
+Ingresos: C${metricas['resumen_diario']['ingresos']:,.2f}
 Productos Vendidos: {metricas['resumen_diario']['productos_vendidos']}
 
 Resumen Semanal:
 Ventas: {metricas['resumen_semanal']['ventas']}
-Ingresos: ${metricas['resumen_semanal']['ingresos']:.2f}
+Ingresos: C${metricas['resumen_semanal']['ingresos']:,.2f}
 
 Resumen Mensual:
 Ventas: {metricas['resumen_mensual']['ventas']}
-Ingresos: ${metricas['resumen_mensual']['ingresos']:.2f}"""
+Ingresos: C${metricas['resumen_mensual']['ingresos']:,.2f}"""
 
             self.ventas_text.delete("1.0", "end")
             self.ventas_text.insert("1.0", ventas_info)
@@ -269,7 +350,7 @@ Ingresos: ${metricas['resumen_mensual']['ingresos']:.2f}"""
             for i, (nombre, cantidad, total) in enumerate(productos_vendidos, 1):
                 productos_info += f"{i}. {nombre}\n"
                 productos_info += f"   Unidades: {cantidad}\n"
-                productos_info += f"   Total: ${total:.2f}\n\n"
+                productos_info += f"   Total: C${total:,.2f}\n\n"
 
             self.productos_text.delete("1.0", "end")
             if productos_info:
@@ -290,6 +371,7 @@ class VentasFrame(ctk.CTkFrame):
         self.setup_ui()
 
     def setup_ui(self):
+        self.grid_columnconfigure(0, weight=1)
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
@@ -308,7 +390,7 @@ class VentasFrame(ctk.CTkFrame):
 
         ctk.CTkLabel(productos_frame, text="Productos", font=ctk.CTkFont(size=18, weight="bold")).grid(row=0, column=0, padx=10, pady=10)
 
-        self.productos_listbox = tk.Listbox(productos_frame, height=15)
+        self.productos_listbox = tk.Listbox(productos_frame, height=25)
         self.productos_listbox.grid(row=1, column=0, padx=10, pady=(0, 10), sticky="nsew")
         self.productos_listbox.bind('<Double-1>', self.agregar_al_carrito)
 
@@ -357,13 +439,13 @@ class VentasFrame(ctk.CTkFrame):
 
         ctk.CTkLabel(resumen_frame, text="Resumen de Venta", font=ctk.CTkFont(size=18, weight="bold")).grid(row=0, column=0, padx=10, pady=10)
 
-        self.subtotal_label = ctk.CTkLabel(resumen_frame, text="Subtotal: $0.00", font=ctk.CTkFont(size=14))
+        self.subtotal_label = ctk.CTkLabel(resumen_frame, text="Subtotal: C$0.00", font=ctk.CTkFont(size=14))
         self.subtotal_label.grid(row=1, column=0, padx=10, pady=5, sticky="w")
 
-        self.iva_label = ctk.CTkLabel(resumen_frame, text="IVA (16%): $0.00", font=ctk.CTkFont(size=14))
+        self.iva_label = ctk.CTkLabel(resumen_frame, text="IVA (16%): C$0.00", font=ctk.CTkFont(size=14))
         self.iva_label.grid(row=2, column=0, padx=10, pady=5, sticky="w")
 
-        self.total_label = ctk.CTkLabel(resumen_frame, text="Total: $0.00", font=ctk.CTkFont(size=16, weight="bold"))
+        self.total_label = ctk.CTkLabel(resumen_frame, text="Total: C$0.00", font=ctk.CTkFont(size=16, weight="bold"))
         self.total_label.grid(row=3, column=0, padx=10, pady=5, sticky="w")
 
         buttons_frame = ctk.CTkFrame(resumen_frame)
@@ -381,9 +463,8 @@ class VentasFrame(ctk.CTkFrame):
         
         for producto in productos:
             if producto.stock > 0:
-                display_text = f"{producto.nombre} - ${producto.precio:.2f} (Stock: {producto.stock})"
+                display_text = f"{producto.nombre} - C${producto.precio:,.2f} (Stock: {producto.stock})"
                 self.productos_listbox.insert(tk.END, display_text)
-                self.productos_listbox.insert(tk.END, producto.id)
 
     def buscar_productos_venta(self, event=None):
         termino = self.search_producto_entry.get().lower()
@@ -393,30 +474,29 @@ class VentasFrame(ctk.CTkFrame):
         
         for producto in productos:
             if producto.stock > 0:
-                display_text = f"{producto.nombre} - ${producto.precio:.2f} (Stock: {producto.stock})"
+                display_text = f"{producto.nombre} - C${producto.precio:,.2f} (Stock: {producto.stock})"
                 self.productos_listbox.insert(tk.END, display_text)
-                self.productos_listbox.insert(tk.END, producto.id)
 
     def agregar_al_carrito(self, event):
         seleccion = self.productos_listbox.curselection()
         if seleccion:
             index = seleccion[0]
-            if index % 2 == 0:
-                producto_id_index = index + 1
-                if producto_id_index < self.productos_listbox.size():
-                    producto_id = self.productos_listbox.get(producto_id_index)
-                    producto = self.inventario_manager.obtener_producto(producto_id)
+            display_text = self.productos_listbox.get(index)
+            producto_nombre = display_text.split(" - ")[0]
+            productos = self.inventario_manager.buscar_productos(producto_nombre)
+            
+            if productos:
+                producto = productos[0]
+                if producto and producto.stock > 0:
+                    for item in self.carrito:
+                        if item[0].id == producto.id:
+                            if item[1] < producto.stock:
+                                item = (item[0], item[1] + 1, item[2])
+                            break
+                    else:
+                        self.carrito.append((producto, 1, 0.0))
                     
-                    if producto and producto.stock > 0:
-                        for item in self.carrito:
-                            if item[0].id == producto.id:
-                                if item[1] < producto.stock:
-                                    item = (item[0], item[1] + 1, item[2])
-                                break
-                        else:
-                            self.carrito.append((producto, 1, 0.0))
-                        
-                        self.actualizar_carrito_display()
+                    self.actualizar_carrito_display()
 
     def actualizar_carrito_display(self):
         for item in self.carrito_tree.get_children():
@@ -428,17 +508,17 @@ class VentasFrame(ctk.CTkFrame):
             self.carrito_tree.insert("", "end", values=(
                 producto.nombre,
                 cantidad,
-                f"${producto.precio:.2f}",
-                f"${item_subtotal:.2f}"
+                f"C${producto.precio:,.2f}",
+                f"C${item_subtotal:,.2f}"
             ))
             subtotal += item_subtotal
         
         iva = subtotal * 0.16
         total = subtotal + iva
         
-        self.subtotal_label.configure(text=f"Subtotal: ${subtotal:.2f}")
-        self.iva_label.configure(text=f"IVA (16%): ${iva:.2f}")
-        self.total_label.configure(text=f"Total: ${total:.2f}")
+        self.subtotal_label.configure(text=f"Subtotal: C${subtotal:,.2f}")
+        self.iva_label.configure(text=f"IVA (16%): C${iva:,.2f}")
+        self.total_label.configure(text=f"Total: C${total:,.2f}")
 
     def aumentar_cantidad(self):
         seleccion = self.carrito_tree.selection()
@@ -478,7 +558,7 @@ class VentasFrame(ctk.CTkFrame):
         try:
             venta = self.ventas_manager.crear_venta(self.carrito, self.inventario_manager)
             if venta:
-                messagebox.showinfo("Éxito", f"Venta procesada correctamente\nTotal: ${venta.total:.2f}")
+                messagebox.showinfo("Éxito", f"Venta procesada correctamente\nTotal: C${venta.total:,.2f}")
             self.carrito = []
             self.actualizar_carrito_display()
             self.cargar_productos_venta()
@@ -930,9 +1010,9 @@ class ConfiguracionFrame(ctk.CTkFrame):
         self.iva_entry.insert(0, "16")
 
         ctk.CTkLabel(config_frame, text="Moneda:").grid(row=3, column=0, padx=10, pady=5, sticky="w")
-        self.moneda_combo = ctk.CTkComboBox(config_frame, values=["MXN", "USD", "EUR"])
+        self.moneda_combo = ctk.CTkComboBox(config_frame, values=["NIO", "MXN", "USD", "EUR"])
         self.moneda_combo.grid(row=3, column=1, padx=10, pady=5, sticky="ew")
-        self.moneda_combo.set("MXN")
+        self.moneda_combo.set("NIO")
 
         ctk.CTkLabel(config_frame, text="Alerta Stock Bajo:").grid(row=4, column=0, padx=10, pady=5, sticky="w")
         self.stock_entry = ctk.CTkEntry(config_frame, width=300)
