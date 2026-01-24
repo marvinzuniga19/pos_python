@@ -1,259 +1,427 @@
-# Sistema de Punto de Venta v2.0 - Versión Comercial con Facturación
+# Sistema de Punto de Venta v3.0 - Con Códigos de Barras 📷
 
-Un sistema completo de punto de venta desarrollado en Python con CustomTkinter y SQLite local para máxima simplicidad, incluyendo **generación de facturas en PDF**.
+Un sistema completo de punto de venta desarrollado en Python con **CustomTkinter**, **SQLite** y **soporte completo de códigos de barras** mediante cámara y entrada manual.
 
-## 🆕 **Nueva Característica: Facturación PDF v2.1**
+## ✨ **Características Principales**
 
-### 🧾 **Sistema Completo de Facturación**
-- **Generación PDF profesional** con ReportLab
-- **Facturas personalizadas** con información completa
-- **Detalles de productos** y cálculos fiscales
-- **Integración directa** con ventas existentes
-- **Apertura automática** de PDFs generados
+### 🎯 **Sistema Completo de Ventas**
 
-### 📄 **Características de las Facturas**
-- **Header profesional** con datos de empresa
-- **Número de factura** automático (FAC-XXXXXX)
-- **Información del cliente** y forma de pago
-- **Tabla detallada** de productos con:
-  - Código, nombre, cantidad, precio
-  - Descuentos y subtotales
-- **Resumen fiscal** con IVA 15% desglosado
-- **Total destacado** con formato profesional
-- **Notas al pie** con información de contacto
+- ✅ **Interfaz moderna** con CustomTkinter (modo oscuro)
+- ✅ **Gestión de ventas** con carrito de compras
+- ✅ **Múltiples formas de pago** (Efectivo, Tarjeta, Transferencia)
+- ✅ **Cálculo automático de IVA** (15%)
+- ✅ **Dashboard con métricas** en tiempo real
+- ✅ **Reportes y estadísticas** exportables a Excel
 
-## 🚀 **Instalación con Facturación**
+### 📷 **Sistema de Códigos de Barras**
+
+- ✅ **Escaneo con cámara** usando OpenCV y pyzbar
+- ✅ **Entrada manual** de códigos de barras
+- ✅ **Soporte múltiples formatos**: EAN-13, UPC-A, Code128, QR
+- ✅ **Detección automática** de dispositivos de entrada
+- ✅ **Generación de códigos QR** para productos
+- ✅ **Búsqueda instantánea** por código de barras
+- ✅ **Estadísticas de escaneo** y rendimiento
+
+### 📦 **Gestión de Inventario CRUD Completa**
+
+- ✅ **Agregar productos** con código de barras
+- ✅ **Editar productos** existentes
+- ✅ **Eliminar productos** con confirmación
+- ✅ **Búsqueda por código** de barras o nombre
+- ✅ **Categorización** de productos
+- ✅ **Control de stock** en tiempo real
+- ✅ **Alertas de stock bajo**
+
+### 🧾 **Sistema de Facturación PDF**
+
+- ✅ **Generación automática** de facturas en PDF
+- ✅ **Formato profesional** con ReportLab
+- ✅ **Numeración consecutiva** automática
+- ✅ **Desglose de IVA** y descuentos
+- ✅ **Información completa** del cliente
+- ✅ **Guardado automático** en carpeta `facturas/`
+
+### 🔐 **Sistema de Autenticación**
+
+- ✅ **Login seguro** con bcrypt
+- ✅ **Tokens JWT** para sesiones
+- ✅ **Roles de usuario** (Admin, Vendedor)
+- ✅ **Gestión de permisos**
+- ✅ **Cierre de sesión** seguro
+
+### 📊 **Reportes y Análisis**
+
+- ✅ **Ventas por período** (día, semana, mes)
+- ✅ **Productos más vendidos**
+- ✅ **Exportación a Excel** con pandas
+- ✅ **Gráficos y estadísticas**
+- ✅ **Métricas del dashboard**
+
+## 🚀 **Instalación Rápida**
+
+### **Opción 1: Instalación Automática (Recomendada)**
 
 ```bash
-# Descargar y ejecutar instalador
+# Clonar el repositorio
+git clone https://github.com/tuusuario/pos_python.git
+cd pos_python
+
+# Ejecutar instalador automático
 chmod +x install.sh
 ./install.sh
 
-# Probar sistema de facturación
-./test_facturacion.sh
-
-# Iniciar aplicación
+# Iniciar la aplicación
 ./start.sh
 ```
 
-## 🏗️ **Arquitectura Mejorada**
+### **Opción 2: Instalación Manual**
+
+```bash
+# Crear entorno virtual
+python3 -m venv venv
+source venv/bin/activate  # En Windows: venv\Scripts\activate
+
+# Instalar dependencias
+pip install -r requirements.txt
+
+# Iniciar la aplicación
+python main.py
+```
+
+## 📁 **Estructura del Proyecto**
 
 ```
 pos_python/
-├── 📁 pos_system/services/
-│   ├── 📄 invoice_generator.py   # 🆕 Generador de facturas PDF
-│   └── 📄 auth.py                # Autenticación
-├── 📁 pos_system/ui/
-│   ├── 📄 invoice_dialog.py       # 🆕 Interfaz de facturación
-│   └── 📄 main_window.py         # Interfaz principal
-├── 📁 facturas/                   # 🆕 Directorio de facturas PDF
-└── 📦 ReportLab                  # 🆕 Librería PDF
+├── 📁 pos_system/
+│   ├── 📁 models/              # Modelos de datos (SQLAlchemy)
+│   │   ├── producto.py
+│   │   ├── venta.py
+│   │   └── usuario.py
+│   ├── 📁 services/            # Lógica de negocio
+│   │   ├── auth.py             # Autenticación y seguridad
+│   │   ├── inventario_sql.py  # Gestión de inventario
+│   │   ├── ventas_sql.py       # Gestión de ventas
+│   │   ├── reportes.py         # Generación de reportes
+│   │   ├── invoice_generator.py # Generación de facturas PDF
+│   │   ├── barcode_reader.py   # Lector de códigos de barras
+│   │   ├── inventario_barcode.py # Integración inventario-barcode
+│   │   └── input_device_service.py # Detección de dispositivos
+│   ├── 📁 ui/                  # Interfaz de usuario
+│   │   ├── main_window.py      # Ventana principal
+│   │   ├── login_window.py     # Ventana de login
+│   │   ├── invoice_dialog.py   # Diálogo de facturación
+│   │   ├── barcode_scanner.py  # Escáner de códigos
+│   │   ├── inventario_barcode_frame.py # Frame de inventario
+│   │   └── progress_dialog.py  # Diálogos de progreso
+│   ├── 📁 utils/               # Utilidades
+│   ├── config.py               # Configuración general
+│   ├── validation.py           # Validaciones
+│   └── logging_config.py       # Configuración de logs
+├── 📁 config/                  # Configuración de base de datos
+│   ├── database.py
+│   └── settings.py
+├── 📁 tests/                   # Tests unitarios
+│   ├── test_inventario.py
+│   ├── test_ventas.py
+│   ├── test_auth.py
+│   └── test_barcode.py
+├── 📁 facturas/                # Facturas generadas (PDF)
+├── main.py                     # Punto de entrada
+├── requirements.txt            # Dependencias
+├── install.sh                  # Script de instalación
+├── pytest.ini                  # Configuración de tests
+└── README.md                   # Este archivo
 ```
 
-## 🎯 **Flujo de Facturación**
-
-### 1. **Acceso al Módulo**
-1. **Iniciar sesión** en el sistema POS
-2. **Hacer clic** en "🧾 Facturas" desde el menú lateral
-3. **Ventana de facturación** se abrirá automáticamente
-
-### 2. **Seleccionar Venta**
-- **Ventas Recientes**: Lista de últimas 20 ventas
-- **Búsqueda**: Buscar por ID de venta específico
-- **Selección**: Clic en "Seleccionar" para elegir venta
-
-### 3. **Generar Factura**
-1. **Seleccionar** la venta a facturar
-2. **Hacer clic** en "🧾 Generar Factura"
-3. **Guardar diálogo**: Seleccionar ubicación y nombre
-4. **PDF generado** automáticamente con formato profesional
-5. **Abrir automáticamente** (opcional)
-
-## 🛠️ **Características Técnicas**
-
-### 📋 **Configuración Automática**
-- **ReportLab 4.0.8** instalado automáticamente
-- **Directorio `facturas/`** creado automáticamente
-- **Formato A4** estándar para impresión
-- **Colores corporativos** configurables
-
-### 🎨 **Diseño Profesional**
-- **Tipografía Helvetica** para legibilidad
-- **Colores corporativos** (azul oscuro para título)
-- **Tablas con bordes** y alineación profesional
-- **Espaciado optimizado** para impresión
-
-### 💾 **Gestión de Archivos**
-- **Guardado automático** en directorio `facturas/`
-- **Nombres con timestamp**: `factura_ID_YYYYMMDD_HHMMSS.pdf`
-- **Diálogo de guardar** con opción de personalizar nombre
-- **Apertura automática** con visor PDF del sistema
-
-## 📊 **Ejemplo de Factura Generada**
-
-```
-                    FACTURA DE VENTA
-                  Sistema POS v2.0
-
-Sistema POS v2.0                    Factura N°:
-Dirección: Calle Principal #123      FAC-FB8FD1E0
-Teléfono: (505) 1234-5678
-Email: info@empresa.com
-NIT: 123.456.789-0
-
-Cliente: Cliente de prueba
-Fecha: 23/01/2026 10:52:28
-Forma de Pago: Efectivo
-
-             Detalle de Productos
-
-┌──────────┬─────────────────────┬──────┬──────────┬──────┬──────────┐
-│ Código    │ Producto           │ Cantidad│ P. Unitario│Descuento│ Subtotal  │
-├──────────┼─────────────────────┼──────┼──────────┼──────┼──────────┤
-│ FB8FD1E  │ Refresco Cola      │ 1      │ 15.00    │ -      │ 15.00    │
-└──────────┴─────────────────────┴──────┴──────────┴──────┴──────────┘
-
-Subtotal:               15.00
-IVA (15%):              2.25
-Descuento:               0.00
-TOTAL:                   17.25
-
-Gracias por su compra.
-Esta es una factura generada automáticamente.
-Para cualquier consulta, conserve este documento.
-```
-
-## 🔧 **Integración con Sistema Existente**
-
-### ✅ **Compatibilidad Total**
-- **Base de datos SQLite** existente
-- **Ventas actuales** compatibles
-- **Usuarios y permisos** sin cambios
-- **Reportes Excel** funcionando
-
-### 🔄 **Actualización Simple**
-```bash
-# Si ya tienes v2.0 instalado:
-pip install reportlab==4.0.8
-
-# El sistema detectará automáticamente las nuevas características
-```
-
-## 📦 **Dependencias Actualizadas**
+## 📦 **Dependencias Principales**
 
 ```txt
-# Dependencias anteriores
-customtkinter==5.2.2        # UI moderna
-sqlalchemy==2.0.25          # ORM SQLite
-bcrypt==4.1.2               # Hashing de contraseñas
-PyJWT==2.8.0                # Tokens JWT
-pandas==2.2.0               # DataFrames para reportes
-xlsxwriter==3.1.9           # Generación Excel
-schedule==1.2.0              # Programación de backups
-python-dotenv==1.0.1         # Variables de entorno
+# UI Moderna
+customtkinter==5.2.2
 
-# 🆕 Nueva dependencia para facturación
-reportlab==4.0.8              # Generación PDF profesional
+# Base de Datos
+sqlalchemy==2.0.25
+alembic==1.13.1
+
+# Autenticación y Seguridad
+bcrypt==4.1.2
+PyJWT==2.8.0
+python-dotenv==1.0.1
+
+# Reportes y Excel
+pandas>=2.0.0,<2.3.0
+xlsxwriter==3.1.9
+openpyxl==3.1.2
+
+# Generación de PDFs
+reportlab==4.0.8
+
+# Códigos de Barras
+opencv-python==4.8.1.78
+pyzbar==0.1.9
+Pillow==10.1.0
+qrcode[pil]==7.4.2
+pynput==1.7.6
+
+# Testing
+pytest==7.4.3
+pytest-cov==4.1.0
+pytest-asyncio==0.21.1
+pytest-mock==3.12.0
 ```
+
+## 🎮 **Uso del Sistema**
+
+### **1. Inicio de Sesión**
+
+```
+Usuario por defecto: admin
+Contraseña por defecto: admin123
+```
+
+### **2. Gestión de Inventario**
+
+#### **Agregar Producto**
+
+1. Ir a **"📦 Inventario"**
+2. Hacer clic en **"📷 Escanear"** o ingresar código manualmente
+3. Completar formulario (nombre, precio, stock, categoría)
+4. Hacer clic en **"💾 Guardar"**
+
+#### **Editar Producto**
+
+1. Seleccionar producto de la lista
+2. Modificar campos en el formulario
+3. Hacer clic en **"💾 Guardar"**
+
+#### **Eliminar Producto**
+
+1. Seleccionar producto de la lista
+2. Hacer clic en **"🗑️ Eliminar"**
+3. Confirmar eliminación
+
+### **3. Realizar Venta**
+
+1. Ir a **"💰 Ventas"**
+2. Escanear productos con **F12** o buscar manualmente
+3. Ajustar cantidades si es necesario
+4. Seleccionar forma de pago
+5. Hacer clic en **"Procesar Venta"**
+6. Opcionalmente, generar factura PDF
+
+### **4. Escaneo de Códigos de Barras**
+
+#### **Con Cámara**
+
+1. Presionar **F12** en cualquier momento
+2. Apuntar código de barras a la cámara
+3. El sistema detecta y procesa automáticamente
+
+#### **Entrada Manual**
+
+1. Usar el campo de entrada manual
+2. Escribir o pegar el código
+3. Presionar **Enter**
+
+### **5. Generar Facturas**
+
+1. Ir a **"🧾 Facturas"**
+2. Seleccionar venta de la lista
+3. Hacer clic en **"🧾 Generar Factura"**
+4. Elegir ubicación y nombre del archivo
+5. El PDF se genera y abre automáticamente
+
+### **6. Ver Reportes**
+
+1. Ir a **"📊 Reportes"**
+2. Seleccionar período (día, semana, mes)
+3. Ver métricas y gráficos
+4. Exportar a Excel si es necesario
+
+## ⌨️ **Atajos de Teclado**
+
+| Atajo      | Acción                             |
+| ---------- | ---------------------------------- |
+| **F12**    | Abrir escáner de códigos de barras |
+| **Ctrl+N** | Nueva venta                        |
+| **Ctrl+S** | Guardar                            |
+| **Escape** | Cerrar diálogo actual              |
+| **Enter**  | Buscar código (en campo manual)    |
+
+## 🧪 **Testing**
+
+El proyecto incluye tests completos con pytest:
+
+```bash
+# Ejecutar todos los tests
+pytest
+
+# Ejecutar con cobertura
+pytest --cov=pos_system
+
+# Ejecutar tests específicos
+pytest tests/test_inventario.py
+pytest tests/test_barcode.py
+
+# Ver reporte de cobertura HTML
+pytest --cov=pos_system --cov-report=html
+```
+
+## 🔧 **Configuración**
+
+### **Variables de Entorno (.env)**
+
+```env
+# Base de datos
+DATABASE_URL=sqlite:///pos_system.db
+
+# JWT
+JWT_SECRET_KEY=tu_clave_secreta_aqui
+JWT_ALGORITHM=HS256
+
+# IVA
+IVA_PORCENTAJE=0.15
+
+# Empresa (para facturas)
+EMPRESA_NOMBRE=Sistema POS v3.0
+EMPRESA_DIRECCION=Calle Principal #123
+EMPRESA_TELEFONO=(505) 1234-5678
+EMPRESA_EMAIL=info@empresa.com
+EMPRESA_NIT=123.456.789-0
+```
+
+### **Configuración de Códigos de Barras**
+
+El sistema soporta los siguientes formatos:
+
+- **EAN-13**: Productos comerciales estándar
+- **UPC-A**: Productos norteamericanos
+- **Code128**: Códigos alfanuméricos
+- **QR Code**: Códigos QR personalizados
+
+## 📊 **Características del Dashboard**
+
+- **Ventas del Día**: Total de ventas en el día actual
+- **Productos Vendidos**: Cantidad de productos vendidos
+- **Ticket Promedio**: Promedio de venta por transacción
+- **Gráfico de Ventas**: Tendencia de ventas por período
+- **Top Productos**: Productos más vendidos
+- **Alertas de Stock**: Productos con stock bajo
+
+## 🛡️ **Seguridad**
+
+- ✅ **Contraseñas hasheadas** con bcrypt
+- ✅ **Tokens JWT** para sesiones
+- ✅ **Validación de entrada** en todos los formularios
+- ✅ **Control de acceso** por roles
+- ✅ **Logs de auditoría** de operaciones críticas
+- ✅ **Base de datos local** (sin exposición a internet)
 
 ## 🚨 **Requisitos del Sistema**
 
-### **Mínimos:**
-- **Python 3.7+**
-- **4GB RAM**
-- **100MB espacio disco**
-- **Visor PDF** del sistema operativo
+### **Mínimos**
 
-### **Recomendados:**
-- **Python 3.9+**
-- **8GB RAM**
-- **1GB espacio disco**
-- **Adobe Acrobat Reader** o similar
+- **Python**: 3.7 o superior
+- **RAM**: 4GB
+- **Disco**: 500MB libres
+- **Cámara**: Opcional (para escaneo de códigos)
 
-## 🎯 **Casos de Uso**
+### **Recomendados**
 
-### 🏪 **Retail y Tiendas**
-- **Facturas diarias** para clientes
-- **Control fiscal** con IVA desglosado
-- **Registro de transacciones** profesional
+- **Python**: 3.9 o superior
+- **RAM**: 8GB
+- **Disco**: 2GB libres
+- **Cámara**: 720p o superior
+- **Sistema Operativo**: Linux, macOS, Windows 10+
 
-### 🍽️ **Restaurantes y Cafeterías**
-- **Facturas por mesa**
-- **Comprobantes** para delivery
-- **Reportes de ventas** con facturación
+## 📝 **Notas Importantes**
 
-### 💼 **Servicios Profesionales**
-- **Facturas por servicios**
-- **Reportes mensuales** con facturación
-- **Documentación fiscal** completa
+1. **Primera Ejecución**: El sistema crea automáticamente la base de datos y un usuario admin
+2. **Cámara**: Si no se detecta cámara, el escaneo visual no estará disponible (entrada manual sí)
+3. **Facturas**: Se guardan en la carpeta `facturas/` en el directorio del proyecto
+4. **Backups**: Se recomienda hacer backup regular de `pos_system.db`
+5. **Logs**: Los logs se guardan en `pos_system/logs/`
 
-## 🔧 **Comandos de Facturación**
+## 🐛 **Solución de Problemas**
+
+### **Error: No se puede importar customtkinter**
 
 ```bash
-# Probar sistema de facturación
-./test_facturacion.sh
-
-# Verificar instalación completa
-./verify_and_fix.sh
-
-# Listar facturas generadas
-ls -la facturas/
-
-# Iniciar aplicación con facturación
-./start.sh
+pip install customtkinter==5.2.2
 ```
 
-## 🛡️ **Seguridad y Cumplimiento**
+### **Error: No se detecta la cámara**
 
-### ✅ **Seguridad**
-- **Validación de datos** en todas las entradas
-- **Control de acceso** por rol para facturación
-- **Archivos generados** localmente
-- **Sin riesgos de red** en generación
+```bash
+# Verificar permisos de cámara
+# En Linux, agregar usuario al grupo video:
+sudo usermod -a -G video $USER
+```
 
-### 📋 **Cumplimiento Fiscal**
-- **IVA 15%** desglosado correctamente
-- **Numeración consecutiva** de facturas
-- **Información completa** requerida por ley
-- **Formato estándar** aceptado fiscalmente
+### **Error: No se pueden leer códigos de barras**
 
-## 🔄 **Actualizaciones Futuras**
+```bash
+# Reinstalar dependencias de códigos
+pip install --force-reinstall opencv-python pyzbar
+```
 
-### 🚀 **Próximas Características**
-- **Múltiples plantillas** de facturas
-- **Logo personalizable** de empresa
-- **Envío automático** por email
-- **Integración con impresoras** térmicas
-- **Facturación electrónica** (CFDI/Facturación Electrónica)
+### **Error: Pandas no compatible**
 
-## 💡 **Ventajas Competitivas**
+```bash
+# Usar versión alternativa de pandas
+pip install pandas==2.0.3
+```
 
-### ✅ **vs Sistemas Comerciales**
-- **Cero costo mensual** por facturación
-- **Personalización 100%** posible
-- **Sin límites** de facturas generadas
-- **Integración directa** con sistema POS
-- **Cero dependencia** de internet para facturar
+## 🤝 **Contribuciones**
 
-### ✅ **vs Excel/Manual**
-- **Formato profesional** garantizado
-- **Cálculos automáticos** sin errores
-- **Generación en segundos** no minutos
-- **Numeración automática** consecutiva
-- **Almacenamiento estructurado** y organizado
+Las contribuciones son bienvenidas. Por favor:
+
+1. Fork el proyecto
+2. Crea una rama para tu feature (`git checkout -b feature/AmazingFeature`)
+3. Commit tus cambios (`git commit -m 'Add some AmazingFeature'`)
+4. Push a la rama (`git push origin feature/AmazingFeature`)
+5. Abre un Pull Request
+
+## 📄 **Licencia**
+
+Este proyecto está bajo la Licencia MIT. Ver archivo `LICENSE` para más detalles.
+
+## 👨‍💻 **Autor**
+
+**Marvin Zúñiga**
+
+- GitHub: [@marvinzuniga19](https://github.com/marvinzuniga19)
+
+## 🎯 **Roadmap**
+
+### **v3.1 (Próximo)**
+
+- [ ] Soporte para múltiples cámaras
+- [ ] Impresión directa de facturas
+- [ ] Modo offline completo
+- [ ] Sincronización en la nube (opcional)
+
+### **v3.2 (Futuro)**
+
+- [ ] App móvil complementaria
+- [ ] Integración con pasarelas de pago
+- [ ] Facturación electrónica (CFDI)
+- [ ] Multi-tienda
 
 ---
 
-## 🎯 **Ready for Production - Facturación Completa**
+## 🎉 **Ready for Production**
 
-El Sistema POS v2.1 con facturación PDF está listo para producción con:
+El Sistema POS v3.0 está listo para producción con:
 
-✅ **Facturación PDF profesional** con ReportLab  
-✅ **Integración completa** con sistema de ventas  
-✅ **Diseño personalizable** y profesional  
-✅ **Generación automática** y apertura de PDFs  
-✅ **Cumplimiento fiscal** con IVA 15%  
-✅ **Zero configuración** adicional  
-✅ **Compatibilidad 100%** con versión existente  
+✅ **Interfaz moderna y profesional** con CustomTkinter  
+✅ **Sistema completo de códigos de barras** con cámara  
+✅ **CRUD completo de inventario** con validaciones  
+✅ **Facturación PDF profesional** integrada  
+✅ **Autenticación segura** con JWT y bcrypt  
+✅ **Reportes exportables** a Excel  
+✅ **Tests completos** con alta cobertura  
+✅ **Documentación completa** y ejemplos
 
-**¡El único sistema POS con facturación profesional sin costos recurrentes!** 🚀🧾📄
+**¡El sistema POS más completo y moderno en Python!** 🚀📷📦
