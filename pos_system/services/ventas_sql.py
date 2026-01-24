@@ -398,7 +398,9 @@ class VentasManager:
             # Obtener productos vendidos por día
             productos_por_dia = {}
             for resultado in query:
-                fecha_str = resultado.fecha.isoformat()
+                fecha_str = resultado.fecha
+                if hasattr(fecha_str, 'isoformat'):
+                    fecha_str = fecha_str.isoformat()
                 productos_query = db.query(func.sum(DetalleVenta.cantidad)).join(
                     Venta, DetalleVenta.venta_id == Venta.id
                 ).filter(
@@ -410,17 +412,21 @@ class VentasManager:
                 
                 productos_por_dia[fecha_str] = int(productos_query or 0)
             
-            metricas = [
-                {
-                    'fecha': resultado.fecha.isoformat(),
+            metricas = []
+            for resultado in query:
+                # SQLite returns strings for dates, PostgreSQL returns date objects
+                fecha_iso = resultado.fecha
+                if hasattr(fecha_iso, 'isoformat'):
+                    fecha_iso = fecha_iso.isoformat()
+                
+                metricas.append({
+                    'fecha': fecha_iso,
                     'cantidad_ventas': int(resultado.cantidad_ventas),
                     'total_ventas': float(resultado.total_ventas or 0),
                     'promedio_venta': float(resultado.promedio_venta or 0),
                     'subtotal_ventas': float(resultado.subtotal_ventas or 0),
-                    'productos_vendidos': productos_por_dia.get(resultado.fecha.isoformat(), 0)
-                }
-                for resultado in query
-            ]
+                    'productos_vendidos': productos_por_dia.get(fecha_iso, 0)
+                })
             
             self.logger.info(f"Métricas diarias obtenidas: {len(metricas)} días")
             return metricas
@@ -485,7 +491,7 @@ class VentasManager:
                 'productos_mas_vendidos': productos_mas_vendidos,
                 'ventas_por_forma_pago': ventas_por_forma_pago,
                 'metricas_diarias': self.obtener_metricas_diarias(
-                    dias=(fecha_fin or date.today() - fecha_inicio).days + 1 if fecha_inicio else 30
+                    dias=((fecha_fin or date.today()) - fecha_inicio).days + 1 if fecha_inicio else 30
                 )
             }
             

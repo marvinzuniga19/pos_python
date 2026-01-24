@@ -58,7 +58,7 @@ class ReportesManager:
             'ticket_promedio': sum(v.total for v in ventas) / len(ventas),
             'productos_por_transaccion': productos_vendidos_total / len(ventas),
             'tasa_conversion': len(productos) / max(len(ventas), 1),
-            'rotacion_inventario': sum(v.total for v in ventas) / max(valor_inventario, 1)
+            'rotacion_inventario': float(sum(v.total for v in ventas)) / max(valor_inventario, 1)
         }
 
     def obtener_metricas_tiempo_real(self) -> Dict:
@@ -141,7 +141,7 @@ class ReportesManager:
         
         ingresos_totales = sum(v.total for v in ventas)
         subtotal_ventas = sum(v.subtotal for v in ventas)
-        iva_total = sum(v.iva for v in ventas)
+        iva_total = sum(v.iva_monto for v in ventas)
         
         ingresos_diarios = {}
         for venta in ventas:
@@ -170,5 +170,5 @@ class ReportesManager:
             },
             'ingresos_diarios': ingresos_diarios,
             'valor_inventario_actual': valor_inventario,
-            'roi': ingresos_totales / valor_inventario if valor_inventario > 0 else 0
+            'roi': float(ingresos_totales) / valor_inventario if valor_inventario > 0 else 0
         }

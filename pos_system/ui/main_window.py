@@ -552,7 +552,11 @@ Ingresos: C${metricas['resumen_mensual']['ingresos']:,.2f}"""
             self.ventas_text.insert("1.0", ventas_info)
 
             productos_info = ""
-            for i, (nombre, cantidad, total) in enumerate(productos_vendidos, 1):
+            for i, producto in enumerate(productos_vendidos, 1):
+                nombre = producto['nombre']
+                cantidad = producto['cantidad_vendida']
+                total = producto['ingresos_totales']
+                
                 productos_info += f"{i}. {nombre}\n"
                 productos_info += f"   Unidades: {cantidad}\n"
                 productos_info += f"   Total: C${total:,.2f}\n\n"
@@ -1144,7 +1148,10 @@ class ReportesFrame(ctk.CTkFrame):
         texto += f"Bajo stock: {reporte['resumen']['bajo_stock']}\n\n"
         
         texto += "PRODUCTOS MÁS VENDIDOS\n"
-        for i, (nombre, cantidad, total) in enumerate(reporte['mas_vendidos'], 1):
+        for i, producto in enumerate(reporte['mas_vendidos'], 1):
+            nombre = producto['nombre']
+            cantidad = producto['cantidad_vendida']
+            total = producto['ingresos_totales']
             texto += f"{i}. {nombre} - {cantidad} unidades - ${total:.2f}\n"
         
         texto += "\nCATEGORÍAS\n"
