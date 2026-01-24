@@ -1101,10 +1101,10 @@ class ReportesFrame(ctk.CTkFrame):
         texto += f"Período: {reporte['periodo']['inicio']} a {reporte['periodo']['fin']}\n\n"
         
         texto += "INVENTARIO\n"
-        texto += f"Total productos: {reporte['inventario']['total_productos']}\n"
-        texto += f"Total categorías: {reporte['inventario']['total_categorias']}\n"
-        texto += f"Valor total inventario: ${reporte['inventario']['valor_total_inventario']:.2f}\n"
-        texto += f"Productos bajo stock: {reporte['inventario']['productos_bajo_stock']}\n\n"
+        texto += f"Total productos: {reporte['inventario']['resumen']['total_productos_activos']}\n"
+        texto += f"Total categorías: {reporte['inventario']['resumen']['total_categorias']}\n"
+        texto += f"Valor total inventario: ${reporte['inventario']['resumen']['valor_total_inventario']:.2f}\n"
+        texto += f"Productos bajo stock: {reporte['inventario']['resumen']['productos_bajo_stock']}\n\n"
         
         texto += "VENTAS\n"
         texto += f"Total ventas: {reporte['ventas']['resumen']['total_ventas']}\n"
