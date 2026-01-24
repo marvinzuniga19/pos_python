@@ -59,6 +59,18 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
         toolbar = ctk.CTkFrame(self)
         toolbar.grid(row=1, column=0, columnspan=2, padx=20, pady=10, sticky="ew")
         
+        # Botón de nuevo producto
+        self.new_button = ctk.CTkButton(
+            toolbar,
+            text="➕ Nuevo Producto",
+            command=self.nuevo_producto_manual,
+            height=40,
+            width=150,
+            fg_color="#2196F3",
+            hover_color="#1976D2"
+        )
+        self.new_button.grid(row=0, column=0, padx=5, pady=5)
+        
         # Botón de escaneo
         self.scan_button = ctk.CTkButton(
             toolbar,
@@ -69,7 +81,7 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
             fg_color="#4CAF50",
             hover_color="#45a049"
         )
-        self.scan_button.grid(row=0, column=0, padx=5, pady=5)
+        self.scan_button.grid(row=0, column=1, padx=5, pady=5)
         
         # Entrada manual
         self.manual_entry = ctk.CTkEntry(
@@ -77,7 +89,7 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
             placeholder_text="Ingrese código manualmente...",
             width=200
         )
-        self.manual_entry.grid(row=0, column=1, padx=5, pady=5)
+        self.manual_entry.grid(row=0, column=2, padx=5, pady=5)
         self.manual_entry.bind("<Return>", self.on_manual_scan)
         
         # Botón de búsqueda
@@ -87,7 +99,7 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
             command=self.on_manual_scan,
             width=40
         )
-        self.search_button.grid(row=0, column=2, padx=(0, 20), pady=5)
+        self.search_button.grid(row=0, column=3, padx=(0, 20), pady=5)
         
         # Botón de configuración
         self.config_button = ctk.CTkButton(
@@ -96,7 +108,7 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
             command=self.show_configuracion,
             width=40
         )
-        self.config_button.grid(row=0, column=3, pady=5)
+        self.config_button.grid(row=0, column=4, pady=5)
         
         # Estadísticas rápidas
         self.stats_label = ctk.CTkLabel(
@@ -105,7 +117,7 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
             font=ctk.CTkFont(size=10),
             text_color="gray"
         )
-        self.stats_label.grid(row=0, column=4, padx=(10, 0), pady=5, sticky="e")
+        self.stats_label.grid(row=0, column=5, padx=(10, 0), pady=5, sticky="e")
         
         # Actualizar estadísticas periódicamente
         self.actualizar_estadisticas_periodicamente()
@@ -249,12 +261,15 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
             self.productos_tree.delete(item)
         
         try:
-            productos = self.barcode_service.scan_product_by_barcode("dummy") or []
+            # Cargar TODOS los productos usando el inventario manager
+            productos, total = self.inventario_manager.buscar_productos(
+                termino="",
+                solo_activos=True,
+                page=1,
+                per_page=1000  # Cargar hasta 1000 productos
+            )
             
-            # Cargar productos con códigos de barras
-            productos_con_codigo = self.barcode_service._buscar_producto_con_cache("") if hasattr(self.barcode_service, '_product_cache') else []
-            
-            for producto in productos_con_codigo.values():
+            for producto in productos:
                 self.productos_tree.insert("", "end", values=(
                     producto.id[:8] + "...",
                     producto.nombre,
@@ -262,7 +277,7 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
                     str(producto.stock),
                     producto.categoria or "Sin categoría",
                     producto.codigo_barras or "N/A"
-                ))
+                ), iid=producto.id)  # Usar ID completo como iid para búsqueda
         
         except Exception as e:
             self.logger.error(f"Error cargando productos: {e}")
@@ -303,6 +318,23 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
             
         except Exception as e:
             messagebox.showerror("Error", f"Error abriendo escáner: {str(e)}")
+    
+    def nuevo_producto_manual(self):
+        """Crear un nuevo producto manualmente"""
+        try:
+            # Limpiar formulario
+            self.limpiar_formulario()
+            
+            # Marcar que estamos en modo creación
+            self.producto_seleccionado = None
+            
+            # Enfocar el campo de nombre
+            self.nombre_entry.focus()
+            
+            self.logger.info("Modo de creación de producto manual activado")
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Error iniciando creación manual: {str(e)}")
     
     def on_manual_scan(self, event=None):
         """Procesar escaneo manual"""
@@ -366,10 +398,6 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
     def guardar_producto(self):
         """Guardar cambios del producto"""
         try:
-            if not self.producto_seleccionado:
-                messagebox.showwarning("Advertencia", "Seleccione un producto para editar")
-                return
-            
             # Obtener datos del formulario
             datos = {
                 'nombre': self.nombre_entry.get().strip(),
@@ -393,25 +421,65 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
                 messagebox.showerror("Error", "El stock no puede ser negativo")
                 return
             
-            # Si es un producto nuevo con código de barras
-            if not self.producto_seleccionado['id'].startswith('dummy') and datos['codigo_barras']:
-                # Verificar que no exista el código
-                existente = self.barcode_service.scan_product_by_barcode(datos['codigo_barras'])
-                if existente:
-                    messagebox.showerror("Error", f"Ya existe un producto con el código: {datos['codigo_barras']}")
-                    return
-            
-                # Agregar nuevo producto
-                self.barcode_service.add_product_from_barcode(
-                    barcode_data=datos['codigo_barras'],
+            # Verificar si es un producto nuevo o una edición
+            if not self.producto_seleccionado:
+                # NUEVO PRODUCTO - Crear manualmente
+                self.logger.info("Creando nuevo producto manualmente")
+                
+                # Verificar que no exista el código de barras si se proporcionó
+                if datos['codigo_barras']:
+                    existente = self.barcode_service.scan_product_by_barcode(datos['codigo_barras'])
+                    if existente:
+                        messagebox.showerror("Error", f"Ya existe un producto con el código: {datos['codigo_barras']}")
+                        return
+                
+                # Agregar nuevo producto usando inventario_manager
+                nuevo_producto = self.inventario_manager.agregar_producto(
                     nombre=datos['nombre'],
                     precio=datos['precio'],
                     stock=datos['stock'],
+                    codigo_barras=datos['codigo_barras'],
                     descripcion=datos['descripcion'],
                     categoria=datos['categoria']
                 )
-                messagebox.showinfo("Éxito", "Producto agregado exitosamente")
+                
+                if nuevo_producto:
+                    messagebox.showinfo("Éxito", "Producto creado exitosamente")
+                    self.logger.info(f"Producto creado: {nuevo_producto.nombre}")
+                else:
+                    messagebox.showerror("Error", "No se pudo crear el producto")
+                    return
+                    
+            else:
+                # EDITAR PRODUCTO EXISTENTE
+                self.logger.info(f"Actualizando producto: {self.producto_seleccionado['id']}")
+                
+                # Verificar código de barras si cambió
+                if datos['codigo_barras'] and datos['codigo_barras'] != self.producto_seleccionado.get('codigo_barras', ''):
+                    existente = self.barcode_service.scan_product_by_barcode(datos['codigo_barras'])
+                    if existente and existente['id'] != self.producto_seleccionado['id']:
+                        messagebox.showerror("Error", f"Ya existe otro producto con el código: {datos['codigo_barras']}")
+                        return
+                
+                # Actualizar producto
+                actualizado = self.inventario_manager.actualizar_producto(
+                    producto_id=self.producto_seleccionado['id'],
+                    nombre=datos['nombre'],
+                    precio=datos['precio'],
+                    stock=datos['stock'],
+                    codigo_barras=datos['codigo_barras'],
+                    descripcion=datos['descripcion'],
+                    categoria=datos['categoria']
+                )
+                
+                if actualizado:
+                    messagebox.showinfo("Éxito", "Producto actualizado exitosamente")
+                    self.logger.info(f"Producto actualizado: {datos['nombre']}")
+                else:
+                    messagebox.showerror("Error", "No se pudo actualizar el producto")
+                    return
             
+            # Limpiar y recargar
             self.limpiar_formulario()
             self.cargar_productos()
             self.actualizar_estadisticas_completas()
@@ -419,6 +487,7 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
         except ValueError as e:
             messagebox.showerror("Error", f"Por favor ingrese valores válidos: {str(e)}")
         except Exception as e:
+            self.logger.error(f"Error guardando producto: {e}")
             messagebox.showerror("Error", f"Error guardando producto: {str(e)}")
     
     def limpiar_formulario(self):
@@ -463,10 +532,23 @@ class InventarioBarcodeFrame(ctk.CTkFrame):
             seleccion = self.productos_tree.selection()
             if seleccion:
                 item = seleccion[0]
-                values = self.productos_tree.item(item)['values']
-                # Obtener producto completo (esto requeriría una búsqueda adicional)
-                # Por ahora, mostrar información básica
-                self.logger.info(f"Producto seleccionado: {values[1]}")
+                producto_id = item  # El iid es el ID completo del producto
+                
+                # Obtener producto completo del inventario
+                producto_obj = self.inventario_manager.obtener_producto(producto_id)
+                if producto_obj:
+                    # Convertir a diccionario para mostrar en formulario
+                    producto_dict = {
+                        'id': producto_obj.id,
+                        'nombre': producto_obj.nombre,
+                        'precio': producto_obj.precio,
+                        'stock': producto_obj.stock,
+                        'codigo_barras': producto_obj.codigo_barras or '',
+                        'categoria': producto_obj.categoria or '',
+                        'descripcion': producto_obj.descripcion or ''
+                    }
+                    self.mostrar_producto_formulario(producto_dict)
+                    self.logger.info(f"Producto seleccionado: {producto_obj.nombre}")
                 
         except Exception as e:
             self.logger.error(f"Error en selección de producto: {e}")
